@@ -8,7 +8,7 @@ const calc: CalculateMetadataFunction<Talk60Props> = ({props}) => ({
 
 export const Root: React.FC = () => (
   <>
-    <Composition id="Talk60-9x16" component={Talk60} width={1080} height={1920} fps={FPS} durationInFrames={60} defaultProps={defaultProps} calculateMetadata={calc} />
-    <Composition id="Talk60-16x9" component={Talk60} width={1920} height={1080} fps={FPS} durationInFrames={60} defaultProps={defaultProps} calculateMetadata={calc} />
+    <Composition id="Talk60-1x1" component={Talk60} width={1080} height={1080} fps={FPS} durationInFrames={60} defaultProps={defaultProps} calculateMetadata={calc} />
+    <Composition id="Talk60-4x5" component={Talk60} width={1080} height={1350} fps={FPS} durationInFrames={60} defaultProps={defaultProps} calculateMetadata={calc} />
   </>
 );

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Synthetic CC0 "talking head" test clip (generated here with ffmpeg, no third-party footage):
-// a cartoon head whose mouth opens only inside word windows, a hand sweeping over the head in "dead" windows,
+// a cartoon head (square 1080x1080 like the real footage) whose mouth opens only inside word windows, a hand sweeping over the head in "dead" windows,
 // and a tone burst per word as audio. usage: node make_test_clip.mjs words.json edit.json out.mp4 [dur]
 import fs from 'node:fs';
 import {spawnSync} from 'node:child_process';
@@ -21,5 +21,5 @@ const cb = `if(${hand},120,if(${head},118,if(${body},170,150)))`;
 const cr = `if(${hand},150,if(${head},146,if(${body},110,115)))`;
 const tone = words.map((w) => `between(t,${w.start},${w.end})`).join('+') || '0';
 const aud = `aevalsrc='0.35*sin(2*PI*(150+60*sin(2*PI*3*t))*t)*(${tone})*(0.6+0.4*sin(2*PI*5*t))+0.002*random(0)':s=48000:d=${dur}`;
-const r = spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', `color=c=black:s=640x360:r=30:d=${dur},format=yuv444p,geq=lum='${X2(lum)}':cb='${X2(cb)}':cr='${X2(cr)}',scale=1280:720:flags=bicubic,format=yuv420p`, '-f', 'lavfi', '-i', aud, '-c:v', 'libx264', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', out], {stdio: 'inherit'});
+const r = spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', `color=c=black:s=640x360:r=30:d=${dur},format=yuv444p,geq=lum='${X2(lum)}':cb='${X2(cb)}':cr='${X2(cr)}',scale=1280:720:flags=bicubic,crop=720:720:280:0,scale=1080:1080,format=yuv420p`, '-f', 'lavfi', '-i', aud, '-c:v', 'libx264', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', out], {stdio: 'inherit'});
 process.exit(r.status ?? 1);

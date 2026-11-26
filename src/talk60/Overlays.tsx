@@ -1,6 +1,6 @@
 import React from 'react';
 import {AbsoluteFill, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
-import {W, Dead, FPS, groupBeats, norm, wordFrame, ease} from './lib';
+import {W, Dead, FPS, groupBeats, norm, wordFrame, ease, easeInOut, layoutFor} from './lib';
 
 export type Theme = {ink: string; accent: string; chipBg: string; chipInk: string};
 export const THEMES: Record<string, Theme> = {
@@ -9,12 +9,12 @@ export const THEMES: Record<string, Theme> = {
 };
 export const FONT = "'T60Display', 'Inter', 'Helvetica Neue', Arial, sans-serif";
 
-const pop = (f: number, start: number, fps = FPS) => spring({frame: f - start, fps, config: {damping: 13, stiffness: 190, mass: 0.7}});
+const pop = (f: number, start: number, fps = FPS) => spring({frame: f - start, fps, config: {damping: 12, stiffness: 190, mass: 0.7}});
 
 /** Word-synced captions: 2-4 word beats, active word highlighted. Also used (bigger, stacked) for kinetic dead-moment text. */
 export const Captions: React.FC<{words: W[]; big?: boolean; theme: Theme; opacity?: number}> = ({words, big, theme, opacity = 1}) => {
   const f = useCurrentFrame(); const {width, height} = useVideoConfig();
-  const portrait = height > width;
+  const L = layoutFor(width, height);
   const beats = React.useMemo(() => groupBeats(words), [words]);
   let bi = -1;
   for (let i = 0; i < beats.length; i++) if (f >= wordFrame(beats[i][0].start)) bi = i;
@@ -23,16 +23,15 @@ export const Captions: React.FC<{words: W[]; big?: boolean; theme: Theme; opacit
   const endF = Math.min(nextStart, Math.ceil(beat[beat.length - 1].end * FPS) + 5);
   if (f >= endF) return null;
   const b0 = wordFrame(beat[0].start);
-  const size = big ? (portrait ? width * 0.15 : width * 0.085) : (portrait ? width * 0.088 : width * 0.046);
-  const bp = spring({frame: f - b0, fps: FPS, config: {damping: 16, stiffness: 220}});
+  const size = big ? width * 0.15 : width * (64 / 1080); // caption 64 px @1080 = top of the measured headline range 44-64 px
   return (
-    <AbsoluteFill style={{justifyContent: big ? 'center' : 'flex-end', alignItems: 'center', paddingBottom: big ? 0 : height * (portrait ? 0.2 : 0.09), opacity}}>
-      <div style={{display: 'flex', flexDirection: big && portrait ? 'column' : 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: size * 0.32, maxWidth: width * 0.9, transform: `scale(${0.88 + 0.12 * bp}) translateY(${(1 - bp) * 24}px)`, fontFamily: FONT, fontWeight: 800, fontSize: size, lineHeight: 1.02, textTransform: 'uppercase', letterSpacing: -1}}>
+    <AbsoluteFill style={{opacity}}>
+      <div style={{position: 'absolute', left: width * 0.05, width: width * 0.9, top: big ? height * 0.5 : L.capY, transform: 'translateY(-50%)', display: 'flex', flexDirection: big ? 'column' : 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: size * 0.32, fontFamily: FONT, fontWeight: 800, fontSize: size, lineHeight: 1.02, textTransform: 'uppercase', letterSpacing: '-0.01em'}}>
         {beat.map((w, i) => {
           const wf = wordFrame(w.start); const active = f >= wf && (i === beat.length - 1 || f < wordFrame(beat[i + 1].start));
           const seen = f >= wf; const wp = big ? pop(f, wf) : 1;
           return (
-            <span key={i} data-w={norm(w.word)} style={{display: 'inline-block', color: active ? (big ? theme.accent : '#ffd60a') : (big ? theme.ink : '#ffffff'), opacity: seen ? 1 : 0.0, transform: `scale(${active ? 1.12 : 1}) translateY(${big ? (1 - wp) * 40 : 0}px)`, textShadow: !big ? '0 4px 18px rgba(0,0,0,0.75), 0 0 2px #000' : 'none', WebkitTextStroke: !big ? `${size * 0.04}px rgba(0,0,0,0.55)` : undefined, paintOrder: 'stroke fill'}}>{w.word.replace(/[.,!?;:]$/, '')}</span>
+            <span key={i} data-w={norm(w.word)} style={{display: 'inline-block', color: active ? (big ? theme.accent : '#ffd60a') : (big ? theme.ink : '#ffffff'), opacity: seen ? 1 : 0.0, transform: `scale(${active ? 1.08 : 1}) translateY(${big ? (1 - wp) * 40 : (1 - easeInOut(Math.min(1, Math.max(0, (f - wf) / 18)))) * 24}px)`, textShadow: !big ? '0 4px 18px rgba(0,0,0,0.75), 0 0 2px #000' : 'none', WebkitTextStroke: !big ? `${size * 0.04}px rgba(0,0,0,0.55)` : undefined, paintOrder: 'stroke fill'}}>{w.word.replace(/[.,!?;:]$/, '')}</span>
           );
         })}
       </div>
@@ -44,22 +43,25 @@ type Ev = {kind: 'chip'; label: string; logo?: string; at: number; until: number
 
 /** word-driven UI elements: chips (logos from repo assets when present), "under 10 seconds" counter */
 const buildEvents = (words: W[], logos: string[], keywords: string[]): Ev[] => {
-  const ev: Ev[] = []; let slot = 0;
+  const ev: Ev[] = []; let slot = 0; let lastChip = -9; // chips >= 1.5 s apart (one element change every 2-4 s)
+  const kw = keywords.map(norm); // prep.mjs merges the default talking-piece lexicon + edit.json keywords
   words.forEach((w, i) => {
     const n = norm(w.word);
-    if (logos.includes(n) || n === 'gmail' || n === 'slack') ev.push({kind: 'chip', label: w.word.replace(/[.,!?]$/, ''), logo: logos.includes(n) ? `logos/ap/${n}.png` : undefined, at: w.start, until: w.end + 1.4, slot: slot++ % 2});
-    else if (keywords.map(norm).includes(n)) ev.push({kind: 'chip', label: w.word.replace(/[.,!?]$/, ''), at: w.start, until: w.end + 1.2, slot: slot++ % 2});
+    if ((logos.includes(n) || n === 'gmail' || n === 'slack' || kw.includes(n)) && w.start - lastChip >= 1.5) {
+      lastChip = w.start;
+      ev.push({kind: 'chip', label: w.word.replace(/[.,!?]$/, ''), logo: logos.includes(n) ? `logos/ap/${n}.png` : undefined, at: w.start, until: Math.max(w.end + 1.2, w.start + 1.6), slot: slot++ % 2});
+    }
     if (n === 'under' && ['10', 'ten'].includes(norm(words[i + 1]?.word || '')) && norm(words[i + 2]?.word || '') === 'seconds') ev.push({kind: 'counter', at: w.start, endAt: words[i + 2].end, until: words[i + 2].end + 1.4});
   });
   return ev;
 };
 
 const Chip: React.FC<{e: Extract<Ev, {kind: 'chip'}>; theme: Theme; u: number}> = ({e, theme, u}) => {
-  const f = useCurrentFrame(); const {width, height} = useVideoConfig(); const portrait = height > width;
-  const s = pop(f, Math.round(e.at * FPS)); const out = interpolate(f, [e.until * FPS - 8, e.until * FPS], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
-  const dx = portrait ? (e.slot ? 1 : -1) * width * 0.17 : (e.slot ? 1 : -1) * width * 0.12;
+  const f = useCurrentFrame(); const {width, height} = useVideoConfig(); const L = layoutFor(width, height);
+  const s = pop(f, Math.round(e.at * FPS)); const out = interpolate(f, [e.until * FPS - 12, e.until * FPS], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  const dx = (e.slot ? 1 : -1) * L.chipDx;
   return (
-    <div style={{position: 'absolute', left: width / 2 + dx, top: height * (portrait ? 0.27 : 0.17), transform: `translate(-50%,-50%) scale(${s * out})`, opacity: out, display: 'flex', alignItems: 'center', gap: u * 0.5, padding: `${u * 0.45}px ${u * 0.9}px`, borderRadius: 999, background: theme.ink === '#ffffff' ? 'rgba(15,25,55,0.82)' : 'rgba(255,250,235,0.92)', border: `2px solid ${theme.accent}`, boxShadow: '0 12px 40px rgba(0,0,0,0.35)', fontFamily: FONT, fontWeight: 800, fontSize: u, color: theme.chipInk === '#fff' ? '#fff' : theme.ink}}>
+    <div style={{position: 'absolute', left: width / 2 + dx, top: L.chipY, transform: `translate(-50%,-50%) scale(${s * out})`, opacity: out, display: 'flex', alignItems: 'center', gap: u * 0.5, padding: `${u * 0.45}px ${u * 0.9}px`, borderRadius: 999, background: theme.ink === '#ffffff' ? 'rgba(15,25,55,0.82)' : 'rgba(255,250,235,0.92)', border: `2px solid ${theme.accent}`, boxShadow: '0 12px 40px rgba(0,0,0,0.35)', fontFamily: FONT, fontWeight: 800, fontSize: u, textTransform: 'uppercase', letterSpacing: '0.04em', color: theme.chipInk === '#fff' ? '#fff' : theme.ink}}>
       {e.logo && <Img src={staticFile(e.logo)} style={{width: u * 1.5, height: u * 1.5, borderRadius: u * 0.3, objectFit: 'contain'}} />}
       {e.label}
     </div>
@@ -67,12 +69,12 @@ const Chip: React.FC<{e: Extract<Ev, {kind: 'chip'}>; theme: Theme; u: number}> 
 };
 
 const Counter: React.FC<{e: Extract<Ev, {kind: 'counter'}>; theme: Theme; u: number}> = ({e, theme, u}) => {
-  const f = useCurrentFrame(); const {width, height} = useVideoConfig(); const portrait = height > width;
+  const f = useCurrentFrame(); const {width, height} = useVideoConfig(); const L = layoutFor(width, height);
   const a = Math.round(e.at * FPS), b = Math.max(a + 6, Math.round(e.endAt * FPS));
-  const s = pop(f, a); const out = interpolate(f, [e.until * FPS - 8, e.until * FPS], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  const s = pop(f, a); const out = interpolate(f, [e.until * FPS - 12, e.until * FPS], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
   const v = Math.round(interpolate(f, [a, b], [0, 10], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: ease}));
   return (
-    <div style={{position: 'absolute', left: width / 2, top: height * (portrait ? 0.15 : 0.1), transform: `translate(-50%,-50%) scale(${s * out})`, opacity: out, padding: `${u * 0.5}px ${u * 1.2}px`, borderRadius: u, background: theme.ink === '#ffffff' ? 'rgba(15,25,55,0.85)' : 'rgba(255,250,235,0.94)', border: `2px solid ${theme.accent}`, fontFamily: FONT, fontWeight: 800, color: theme.ink, display: 'flex', alignItems: 'baseline', gap: u * 0.3, boxShadow: '0 12px 40px rgba(0,0,0,0.35)'}}>
+    <div style={{position: 'absolute', left: width / 2, top: L.chipY, transform: `translate(-50%,-50%) scale(${s * out})`, opacity: out, padding: `${u * 0.5}px ${u * 1.2}px`, borderRadius: u, background: theme.ink === '#ffffff' ? 'rgba(15,25,55,0.85)' : 'rgba(255,250,235,0.94)', border: `2px solid ${theme.accent}`, fontFamily: FONT, fontWeight: 800, color: theme.ink, display: 'flex', alignItems: 'baseline', gap: u * 0.3, boxShadow: '0 12px 40px rgba(0,0,0,0.35)'}}>
       <span style={{fontSize: u * 0.8, opacity: 0.8}}>UNDER</span><span style={{fontSize: u * 2.4, color: theme.accent, minWidth: u * 2.6, textAlign: 'center'}}>{v}</span><span style={{fontSize: u * 0.8, opacity: 0.8}}>SECONDS</span>
     </div>
   );
@@ -80,19 +82,19 @@ const Counter: React.FC<{e: Extract<Ev, {kind: 'counter'}>; theme: Theme; u: num
 
 export const WordElements: React.FC<{words: W[]; logos: string[]; keywords: string[]; theme: Theme}> = ({words, logos, keywords, theme}) => {
   const f = useCurrentFrame(); const {width, height} = useVideoConfig();
-  const u = (height > width ? width : width * 0.55) * 0.045;
+  const u = width * (44 / 1080); // chip label 44 px @1080 (headline range lower bound)
   const ev = React.useMemo(() => buildEvents(words, logos, keywords), [words, logos, keywords]);
   return <AbsoluteFill>{ev.filter((e) => f >= Math.round(e.at * FPS) && f <= e.until * FPS).map((e, i) => e.kind === 'chip' ? <Chip key={i} e={e} theme={theme} u={u} /> : <Counter key={i} e={e} theme={theme} u={u} />)}</AbsoluteFill>;
 };
 
 /** payoff: red BROKEN detection flash on a preview card -> vanishes as card turns green "Fixed in 3.8 s" (counter) */
 export const Payoff: React.FC<{words: W[]; cfg: {brokenWord: string; fixedWord: string; seconds: number}; theme: Theme}> = ({words, cfg, theme}) => {
-  const f = useCurrentFrame(); const {width, height} = useVideoConfig(); const portrait = height > width;
+  const f = useCurrentFrame(); const {width, height} = useVideoConfig(); const L = layoutFor(width, height);
   const bw = words.find((w) => norm(w.word) === norm(cfg.brokenWord)); if (!bw) return null;
   const fw = words.find((w) => norm(w.word) === norm(cfg.fixedWord) && w.start > bw.start);
   const A = Math.round(bw.start * FPS); const B = fw ? Math.round(fw.start * FPS) : A + 66; const X = B + 54;
   if (f < A || f > X + 10) return null;
-  const u = (portrait ? width : width * 0.55) * 0.045; const cw = portrait ? width * 0.66 : width * 0.34; const ch = cw * 0.62;
+  const u = width * 0.03; const cw = width * 0.36; const ch = cw * 0.62;
   const s = pop(f, A) * interpolate(f, [X, X + 10], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
   const fixed = f >= B; const fl = f - B;
   const red = '#ff2d3d', green = '#22c55e';
@@ -103,7 +105,7 @@ export const Payoff: React.FC<{words: W[]; cfg: {brokenWord: string; fixedWord: 
   const col = fixed ? green : red;
   const line = (wd: number) => <div style={{height: u * 0.5, width: `${wd}%`, borderRadius: u, background: 'rgba(120,140,180,0.35)', marginTop: u * 0.5}} />;
   return (
-    <div data-payoff={fixed ? 'fixed' : 'broken'} style={{position: 'absolute', left: width / 2 + jitter, top: height * (portrait ? 0.5 : 0.45), width: cw, height: ch, transform: `translate(-50%,-50%) scale(${s})`, borderRadius: u * 0.9, background: '#101a33', border: `${u * 0.16}px solid ${col}`, boxShadow: `0 0 ${fixed ? 60 : 90 * flash}px ${col}, 0 24px 60px rgba(0,0,0,0.45)`, padding: u * 0.9, fontFamily: FONT, overflow: 'hidden'}}>
+    <div data-payoff={fixed ? 'fixed' : 'broken'} style={{position: 'absolute', left: width * 0.74 + jitter, top: L.box.y + L.box.h * 0.2, width: cw, height: ch, transform: `translate(-50%,-50%) scale(${s})`, borderRadius: u * 0.9, background: '#101a33', border: `${u * 0.16}px solid ${col}`, boxShadow: `0 0 ${fixed ? 60 : 90 * flash}px ${col}, 0 24px 60px rgba(0,0,0,0.45)`, padding: u * 0.9, fontFamily: FONT, overflow: 'hidden'}}>
       <div style={{display: 'flex', gap: u * 0.3}}>{['#ff5f57', '#febc2e', '#28c840'].map((c) => <div key={c} style={{width: u * 0.45, height: u * 0.45, borderRadius: 99, background: c}} />)}<div style={{marginLeft: u * 0.4, color: 'rgba(255,255,255,0.55)', fontSize: u * 0.55, fontWeight: 700}}>preview</div></div>
       {line(80)}{line(62)}{line(70)}{line(40)}
       {!fixed && <div style={{position: 'absolute', inset: 0, background: red, opacity: 0.18 * flash}} />}

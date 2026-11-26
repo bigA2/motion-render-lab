@@ -39,12 +39,21 @@ const toOut = (t, side) => { // map source t to out time; if inside removed regi
 };
 const outWords = kept.map((w) => ({ word: w.word, start: toOut(w.start, 'start'), end: toOut(w.end, 'end'), srcStart: w.start })).filter((w) => w.start != null && w.end != null);
 const deads = deadsSrc.map((d) => ({ start: toOut(d.start, 'start'), end: toOut(d.end, 'end'), note: d.note || '' })).filter((d) => d.start != null && d.end != null && d.end - d.start > 0.8);
+// key words that become chips (talking piece: AI will not replace humans) + edit.json keywords
+const LEX = ['ai', 'humans', 'human', 'people', 'replace', 'replaced', 'jobs', 'creativity', 'empathy', 'trust', 'judgment', 'taste', 'future', 'tools'];
+const keywords = [...new Set([...LEX, ...(edit.keywords || [])])];
+const nrm = (w) => w.toLowerCase().replace(/[^a-z0-9.]/g, '').replace(/\.+$/, '');
+// SFX-on-action hints: pop on the chip frame (>= 1.5 s apart, same rule as Overlays), whoosh when a dead moment slides. Files are optional (audio.mjs skips absent ones).
+const sfx = []; let lastChip = -9;
+for (const w of outWords) if ((keywords.map(nrm).includes(nrm(w.word)) || ['gmail', 'slack'].includes(nrm(w.word))) && w.start - lastChip >= 1.5) { lastChip = w.start; sfx.push({ t: w.start, kind: 'pop', gain: 0.35 }); }
+for (const d of deads) sfx.push({ t: d.start + Math.min(18, Math.round((d.end - d.start) * 30 * 0.2)) / 30, kind: 'whoosh', gain: 0.3 });
 const props = {
   videoSrc: a.video, bg: a.bg || 'particles', totalSec: out, timeline, words: outWords, deads,
   payoff: { brokenWord: 'broken', fixedWord: 'fixed', seconds: 3.8, ...(edit.payoff || {}) },
-  keywords: edit.keywords || [],
+  keywords, sfx,
   logos: ['gmail', 'slack'].filter((n) => fs.existsSync(path.resolve('public/logos/ap', n + '.png'))),
 };
 fs.mkdirSync(path.dirname(a.out), { recursive: true });
 fs.writeFileSync(a.out, JSON.stringify(props, null, 1));
+console.log(`sfx cues: ${sfx.length}`);
 console.log(`prep: ${dur.toFixed(2)}s source -> ${out.toFixed(2)}s, ${timeline.length} segments, ${outWords.length} words, ${deads.length} dead`);

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# talk60 end-to-end: render.sh <video> <words.json> <edit.json> <bg particles|vintage> <ratio 9x16|16x9|both> <outdir>
+# talk60 end-to-end: render.sh <video> <words.json> <edit.json> <bg particles|vintage> <ratio 1x1|4x5|both> <outdir>
 set -euo pipefail
 V=$1; WJ=$2; EJ=$3; BG=${4:-particles}; RATIO=${5:-both}; OUT=${6:-out/talk60}
 mkdir -p "$OUT" public/talk60_in
@@ -9,7 +9,7 @@ node scripts/talk60/prep.mjs --words "$WJ" --edit "$EJ" --dur "$DUR" --video tal
 node scripts/talk60/audio.mjs --props "$OUT/props.json" --video "$V" --out "$OUT/audio.m4a"
 BX=()
 [ -n "${BROWSER_EXEC:-}" ] && BX=(--browser-executable="$BROWSER_EXEC")
-for R in 9x16 16x9; do
+for R in 1x1 4x5; do
   if [ "$RATIO" = both ] || [ "$RATIO" = "$R" ]; then
     npx remotion render src/talk60/index.ts "Talk60-$R" "$OUT/video_$R.mp4" --props="$OUT/props.json" --muted --gl=swangle --log=error "${BX[@]}"
     ffmpeg -y -v error -i "$OUT/video_$R.mp4" -i "$OUT/audio.m4a" -c:v copy -c:a copy -shortest "$OUT/talk60_$R.mp4"

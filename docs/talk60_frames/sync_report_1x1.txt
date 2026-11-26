@@ -1,0 +1,22 @@
+AI           expected f  5 seen f  5 delta +0 ms
+will         expected f 14 seen f 14 delta +0 ms
+not          expected f 21 seen f 21 delta +0 ms
+replace      expected f 29 seen f 29 delta +0 ms
+humans.      expected f 44 seen f 44 delta +0 ms
+It           expected f 68 seen f 68 delta +0 ms
+replaces     expected f 75 seen f 75 delta +0 ms
+tasks,       expected f 89 seen f 89 delta +0 ms
+not          expected f101 seen f101 delta +0 ms
+people.      expected f108 seen f108 delta +0 ms
+Trust        expected f120 seen f120 delta +0 ms
+and          expected f132 seen f132 delta +0 ms
+creativity   expected f140 seen f140 delta +0 ms
+stay         expected f159 seen f159 delta +0 ms
+human.       expected f171 seen f171 delta +0 ms
+and          expected f262 seen f262 delta +0 ms
+build        expected f269 seen f269 delta +0 ms
+the          expected f277 seen f277 delta +0 ms
+future       expected f283 seen f283 delta +0 ms
+together.    expected f295 seen f295 delta +0 ms
+caption sync: 20/20 words within +-80 ms
+dead segment f184-f257: zoomed-out frames seen f187-f255 -> TRIGGERED

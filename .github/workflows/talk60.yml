@@ -8,32 +8,40 @@ on:
       words_url: { description: "URL of words.json [{word,start,end}] from whisper", required: true }
       edit_url:  { description: "URL of edit.json (segments cut/dead, payoff, keywords) - optional", required: false, default: "" }
       bg:        { description: "Background when zoomed out", required: false, default: "particles", type: choice, options: [particles, vintage] }
-      ratio:     { description: "Output ratio", required: false, default: "both", type: choice, options: [both, 9x16, 16x9] }
+      ratio:     { description: "Output ratio (both = 1x1 + 4x5)", required: false, default: "both", type: choice, options: [both, 1x1, 4x5] }
 permissions: { contents: read }
 jobs:
   render:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      - name: Mask input URLs (before anything else can print them)
+        run: |
+          for u in "$(jq -r '.inputs.video_url // empty' "$GITHUB_EVENT_PATH")" "$(jq -r '.inputs.words_url // empty' "$GITHUB_EVENT_PATH")" "$(jq -r '.inputs.edit_url // empty' "$GITHUB_EVENT_PATH")"; do
+            [ -n "$u" ] && echo "::add-mask::$u"
+          done
+          exit 0
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: npm ci --no-audit --no-fund
       - run: npx remotion browser ensure
-      - name: Download inputs (urls passed via env, not echoed)
-        env:
-          VIDEO_URL: ${{ inputs.video_url }}
-          WORDS_URL: ${{ inputs.words_url }}
-          EDIT_URL: ${{ inputs.edit_url }}
+      - name: Download inputs (URLs read from the event file, never in env:/command lines; curl is silent)
         run: |
+          set +x
           mkdir -p work
-          curl -fsSL --retry 3 -o work/video.mp4 "$VIDEO_URL"
-          curl -fsSL --retry 3 -o work/words.json "$WORDS_URL"
-          if [ -n "$EDIT_URL" ]; then curl -fsSL --retry 3 -o work/edit.json "$EDIT_URL"; else echo '{}' > work/edit.json; fi
+          ev() { jq -r ".inputs.$1 // empty" "$GITHUB_EVENT_PATH"; }
+          dl() { curl -fsS --retry 3 -o "$2" "$(ev "$1")" 2>&1 | sed 's#https\?://[^ ]*#<url>#g' >&2; test -s "$2"; }
+          dl video_url work/video.mp4
+          dl words_url work/words.json
+          if [ -n "$(ev edit_url)" ]; then dl edit_url work/edit.json; else echo '{}' > work/edit.json; fi
           ffprobe -v error -show_entries format=duration -of csv=p=0 work/video.mp4
       - name: Render (cut silences, J-cut audio, afftdn denoise, loudnorm -14 LUFS, overlays)
-        run: ./scripts/talk60/render.sh work/video.mp4 work/words.json work/edit.json "${{ inputs.bg }}" "${{ inputs.ratio }}" out/talk60
+        env:
+          BG: ${{ inputs.bg }}
+          RATIO: ${{ inputs.ratio }}
+        run: ./scripts/talk60/render.sh work/video.mp4 work/words.json work/edit.json "$BG" "$RATIO" out/talk60
       - uses: actions/upload-artifact@v4
         with:
           name: talk60
