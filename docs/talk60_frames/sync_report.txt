@@ -1,0 +1,19 @@
+Our          expected f  5 seen f  5 delta +0 ms
+Gmail        expected f 11 seen f 11 delta +0 ms
+and          expected f 26 seen f 26 delta +0 ms
+Slack        expected f 32 seen f 32 delta +0 ms
+alerts       expected f 47 seen f 47 delta +0 ms
+were         expected f 62 seen f 62 delta +0 ms
+broken.      expected f 68 seen f 68 delta +0 ms
+We           expected f 96 seen f 96 delta +0 ms
+fixed        expected f102 seen f102 delta +0 ms
+it           expected f117 seen f117 delta +0 ms
+in           expected f123 seen f123 delta +0 ms
+under        expected f129 seen f129 delta +0 ms
+ten          expected f141 seen f141 delta +0 ms
+seconds.     expected f150 seen f150 delta +0 ms
+Follow       expected f258 seen f258 delta +0 ms
+for          expected f273 seen f273 delta +0 ms
+more.        expected f279 seen f279 delta +0 ms
+caption sync: 17/17 words within +-80 ms
+dead segment f176-f254: zoomed-out frames seen f177-f249 -> TRIGGERED
