@@ -1,0 +1,40 @@
+# talk60: automatic editor for the founder's 60 s talking video. Footage is NEVER committed:
+# it is fetched at run time from temporary URLs (tunnel) passed as inputs; artifact lives 1 day.
+name: talk60
+on:
+  workflow_dispatch:
+    inputs:
+      video_url: { description: "Temporary URL of the talking-head video (mp4)", required: true }
+      words_url: { description: "URL of words.json [{word,start,end}] from whisper", required: true }
+      edit_url:  { description: "URL of edit.json (segments cut/dead, payoff, keywords) - optional", required: false, default: "" }
+      bg:        { description: "Background when zoomed out", required: false, default: "particles", type: choice, options: [particles, vintage] }
+      ratio:     { description: "Output ratio", required: false, default: "both", type: choice, options: [both, 9x16, 16x9] }
+permissions: { contents: read }
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npx remotion browser ensure
+      - name: Download inputs (urls passed via env, not echoed)
+        env:
+          VIDEO_URL: ${{ inputs.video_url }}
+          WORDS_URL: ${{ inputs.words_url }}
+          EDIT_URL: ${{ inputs.edit_url }}
+        run: |
+          mkdir -p work
+          curl -fsSL --retry 3 -o work/video.mp4 "$VIDEO_URL"
+          curl -fsSL --retry 3 -o work/words.json "$WORDS_URL"
+          if [ -n "$EDIT_URL" ]; then curl -fsSL --retry 3 -o work/edit.json "$EDIT_URL"; else echo '{}' > work/edit.json; fi
+          ffprobe -v error -show_entries format=duration -of csv=p=0 work/video.mp4
+      - name: Render (cut silences, J-cut audio, afftdn denoise, loudnorm -14 LUFS, overlays)
+        run: ./scripts/talk60/render.sh work/video.mp4 work/words.json work/edit.json "${{ inputs.bg }}" "${{ inputs.ratio }}" out/talk60
+      - uses: actions/upload-artifact@v4
+        with:
+          name: talk60
+          path: out/talk60/talk60_*.mp4
+          retention-days: 1
