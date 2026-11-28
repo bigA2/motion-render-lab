@@ -31,10 +31,12 @@ export const GROUPS: Group[] = (() => {
   WORDS.forEach((w, i) => {
     const nxt = WORDS[i + 1];
     cur.push(w);
-    const punct = /[.,?!]$/.test(w.t);
-    const L = len(cur);
-    if (!nxt || (punct && L >= 8) || L >= 16 || len([...cur, nxt]) > 20) { raw.push(cur); cur = []; }
+    // groups of 10-20 chars: merge forward until >=10, break before >20, at punctuation or at pauses > 250 ms
+    const boundary = /[.,?!]$/.test(w.t) || (nxt && nxt.s - w.e > 0.25);
+    if (!nxt || (len(cur) >= 10 && boundary) || len([...cur, nxt]) > 20) { raw.push(cur); cur = []; }
   });
+  const lastG = raw[raw.length - 1], prevG = raw[raw.length - 2];
+  if (lastG && prevG && len(lastG) < 10 && len([...prevG, ...lastG]) <= 20) { prevG.push(...lastG); raw.pop(); }
   const g = raw.map((ws) => ({words: ws, a: F(E(ws[0].s)) - LEAD, b: 0}));
   g.forEach((x, i) => {
     const lastE = F(E(x.words[x.words.length - 1].e));
