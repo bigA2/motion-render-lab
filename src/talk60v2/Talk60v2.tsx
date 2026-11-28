@@ -296,6 +296,7 @@ const Cta: React.FC<{props: Props}> = ({props}) => {
   return (
     <AbsoluteFill>
       <StripeBg tv={1} />
+      <TransOverlay f={f} evs={[{kind: 'leak', at: 0, len: 12}]} />
       <div style={{position: 'absolute', left: 0, right: 0, top: height * 0.40, transform: 'translateY(-50%)', textAlign: 'center', lineHeight: 1.05}}>
         <div style={{...rise(p1), fontFamily: SANS, fontWeight: 700, fontSize: 110 * s, color: '#0d1330', textShadow: '0 2px 18px rgba(70,110,255,.28)'}}>Part</div>
         <div style={{...rise(p1), fontFamily: SANS, fontWeight: 800, fontSize: 200 * s, backgroundImage: GLASS_TXT, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', WebkitTextFillColor: 'transparent'}}>ONE</div>
@@ -339,6 +340,15 @@ const IntroGlitch: React.FC = () => {
   );
 };
 
+/* ---------- section transitions (v3.3): stage-level, each with an SFX cue in words.ts ---------- */
+const TR: TEv[] = [
+  {kind: 'zoom', at: Math.round(E(8.5) * 30) - 2, len: 10, flash: 3}, // intro punch on 'Hello everyone'
+  {kind: 'glitch', at: Math.round(E(8.5) * 30) - 2, len: 2},
+  {kind: 'whip', at: Math.round(E(22.6) * 30) - 8, len: 8, dir: 1}, // before 'If not'
+  {kind: 'zoom', at: Math.round(E(31.2) * 30) - 4, len: 10}, // before 'NO.'
+  {kind: 'leak', at: calEnd - 6, len: 12}, // out of calendar
+  {kind: 'glitch', at: Math.round(TALK_SEC * 30) - 2, len: 2}, // into Part ONE
+];
 /* ---------- main ---------- */
 export const Talk60v2: React.FC<Props> = (props) => {
   useSerif();
@@ -378,11 +388,16 @@ export const Talk60v2: React.FC<Props> = (props) => {
       {withFx && <VirtualRoom f={f} />}
     </div>
   );
+  const fxs = stageFx(f, TR);
+  const rgbF = fxs.rgb ? 'drop-shadow(-7px 0 0 rgba(255,40,80,.85)) drop-shadow(7px 0 0 rgba(30,225,255,.85))' : '';
+  const stageFilter = [fxs.blurX > 0.5 ? 'url(#mbx)' : '', rgbF].filter(Boolean).join(' ') || undefined;
   const card = (wx: number, wy: number) => ({s: cc.s, tx: (wx - cc.cx) * cc.s, ty: (wy - cc.cy) * cc.s});
   const fc = card(0, 0), cal = card(CAL.dx, 0);
   return (
     <AbsoluteFill style={{background: '#0a0a0e'}}>
       <PixDefs />
+      <svg width={0} height={0} style={{position: 'absolute'}}><filter id="mbx" x="-20%" y="-5%" width="140%" height="110%"><feGaussianBlur stdDeviation={`${fxs.blurX} 0`} /></filter></svg>
+      <AbsoluteFill style={{transform: `translateX(${fxs.tx}px) scale(${fxs.scale})`, filter: stageFilter}}>
       <StripeBg tv={Math.max(zoomed, kk)} />
       {inCal ? (
         <div style={{position: 'absolute', inset: 0, transform: `rotate(${cc.rot}deg)`}}>
@@ -392,6 +407,8 @@ export const Talk60v2: React.FC<Props> = (props) => {
       ) : (
         <div style={boxStyle(xf.s, xf.tx, xf.ty)}>{footage(true)}</div>
       )}
+      </AbsoluteFill>
+      <TransOverlay f={f} evs={TR} />
       <Sequence from={0} durationInFrames={Math.round(TALK_SEC * 30)} layout="none">
         <Captions y={0.68} />
         <Hook />

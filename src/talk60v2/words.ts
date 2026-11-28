@@ -117,3 +117,13 @@ export const BRAND = {cyan: '#5fd4ff', violet: '#a78bfa'};
 CUES.push({file: SFX.typing, at: E(46.8) + 14 / 30, vol: 0.1, dur: 0.35}, {file: SFX.typing, at: E(46.8) + 30 / 30, vol: 0.1, dur: 0.35});
 // calendar frame transition: whoosh out / zoom-back whoosh
 CUES.push({file: SFX.whoosh, at: E(44.6) - 0.05, vol: 0.45}, {file: SFX.zoomBack, at: E(44.6) + (8 + 34) / 30, vol: 0.45});
+
+// v3.3 transition + virtual-room SFX (names from public/talk60v2/sfx; missing file => synthesized fallback in mux)
+CUES.push(
+  {file: SFX.whoosh, at: E(8.5) - 0.12, vol: 0.55}, {file: SFX.IMPACT, at: E(8.5), vol: 0.5}, {file: SFX.glitch, at: E(8.5) - 0.07, vol: 0.4},
+  {file: SFX.whoosh, at: E(22.6) - 0.3, vol: 0.45},
+  {file: SFX.zoomBack, at: E(31.2) - 0.15, vol: 0.4},
+  {file: SFX.glitch, at: E(39.3), vol: 0.5}, {file: SFX.glitch, at: E(42.4) - 0.33, vol: 0.4},
+  {file: SFX.whoosh, at: E(43.2) + 0.1, vol: 0.4}, {file: SFX.zoomBack, at: E(43.2) + 3.0, vol: 0.4},
+  {file: SFX.glitch, at: TALK_SEC - 0.07, vol: 0.45}, {file: SFX.whoosh, at: TALK_SEC - 0.1, vol: 0.45},
+);
