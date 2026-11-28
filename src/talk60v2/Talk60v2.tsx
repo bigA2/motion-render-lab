@@ -1,31 +1,22 @@
 import React, {useEffect, useState} from 'react';
 import {AbsoluteFill, Audio, Easing, Img, Loop, OffthreadVideo, Sequence, continueRender, delayRender, interpolate, random, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
-import {getInfo as interInfo} from '@remotion/google-fonts/InterTight';
+import {loadFont as loadMont} from '@remotion/google-fonts/Montserrat';
+import {GROUPS, HOOK2_HOLD, groupAt, inSpec, spec} from './schedule';
 import {BRAND, CTA_SEC, CUES, E, M, MUSIC, PHRASES, SEGS, TALK_SEC, W, WORDS, isKey, wordAt} from './words';
 import {easeOut, prog} from './fx/util';
 import {CAL, CHEST, HIDE, LT_IN_F, LT_OUT_F, T, boxTop, brandLockupRect, calCam, calEnd, calK, frameXf, howT, brandT, Ratio} from './layout';
 import {CAP, CalendarUI, Capsule} from './fx/Calendar';
 import {GearOrbit} from './fx/Gear';
 
-const SANS = `"InterTightX", "Inter Tight", Inter, Helvetica, Arial, sans-serif`;
-const SERIF = `"InstrumentSerifI", "Playfair Display", Georgia, serif`;
+const MONT = loadMont('normal', {weights: ['700', '800'], subsets: ['latin']});
+const SANS = `${MONT.fontFamily}, Montserrat, Helvetica, Arial, sans-serif`;
+const SERIF = SANS; // single sans family: no serif/italic anywhere
 const GLOW = '0 0 18px rgba(255,255,255,.45)';
 const cyanGlow = `0 0 22px ${BRAND.cyan}aa, 0 0 6px ${BRAND.cyan}66`;
 const D = 'talk60v2/';
 const cubicOut = Easing.out(Easing.cubic);
 
-/** local serif italic (Instrument Serif Italic) */
-const useSerif = () => {
-  useEffect(() => {
-    const h = delayRender('fonts');
-    const ff = (fam: string, src: string, d: FontFaceDescriptors) => new FontFace(fam, `url(${src})`, d).load().then((x) => {document.fonts.add(x);}).catch(() => undefined);
-    const urls = interInfo().fonts.normal; // Google Fonts (tolerates being offline: falls back to Inter/Helvetica)
-    Promise.all([
-      ff('InstrumentSerifI', staticFile('fonts/InstrumentSerif-400i.woff2'), {style: 'italic'}),
-      ff('InterTightX', (urls['800'] ?? urls['700']).latin, {weight: '700 800'}),
-    ]).then(() => continueRender(h));
-  }, []);
-};
+const useSerif = () => undefined;
 
 export type Props = {ratio: '1x1' | '4x5'; preview?: boolean; ctaVoice?: string};
 const sec = (f: number) => f / 30;
@@ -45,7 +36,7 @@ const Word: React.FC<{w: string; fs: number; style?: React.CSSProperties; forceK
   const key = forceKey ?? isKey(w);
   const base: React.CSSProperties = key
     ? {fontFamily: SANS, fontWeight: 800, fontSize: fs, textTransform: 'uppercase', letterSpacing: '0.01em'}
-    : {fontFamily: SERIF, fontStyle: 'italic', fontWeight: 400, fontSize: fs * 1.22};
+    : {fontFamily: SANS, fontWeight: 700, fontSize: fs};
   if (plain) return <span style={{...base, color: '#fff', textShadow: GLOW, ...style}}>{w}</span>;
   const stroked: React.CSSProperties = {...base, WebkitTextStroke: SW + ' ' + STROKE, paintOrder: 'stroke fill', textShadow: cap2};
   if (!key) return <span style={{...stroked, color: '#fff', ...style}}>{w}</span>;
@@ -57,18 +48,24 @@ const Word: React.FC<{w: string; fs: number; style?: React.CSSProperties; forceK
   );
 };
 
-/** regular captions at CHEST (baseline 66-74%): 1-4 words, per-word reveal, size 54-64px */
-const Captions: React.FC<{y: number}> = ({y}) => {
-  const f = useCurrentFrame(); const {width, height} = useVideoConfig(); const t = sec(f);
-  const r = width === 1080 && height === 1350 ? '4x5' : '1x1';
-  if (HIDE.some(([a, b]) => t >= a && t <= b)) return null;
-  const ph = PHRASES.find((p) => t >= p.s && t < p.e); if (!ph) return null;
-  const ws = ph.words.filter((w) => !/^(solo|founder,?)$/i.test(w.t)); // 'solo founder' is already in the lower third
-  if (!ws.length) return null;
-  const fs = 58 * width / 1080;
+/** the ONE caption track: scheduler groups (10-20 chars), per-word entry translateY 40->0 + opacity + blur 12->0, 8 f easeOutCubic, 4 f before the word */
+const CapWord: React.FC<{w: string; key2?: boolean; f: number; startF: number; fs: number}> = ({w, key2, f, startF, fs}) => {
+  const p = prog(f, startF - 4, startF + 4, cubicOut);
   return (
-    <div style={{position: 'absolute', left: '5%', right: '5%', top: boxTop(r) + width * y, transform: 'translateY(-50%)', textAlign: 'center', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'baseline', gap: `0 ${fs * 0.28}px`}}>
-      {ws.map((w, i) => <span key={i} style={{display: 'inline-block', ...reveal(f, E(w.s) * 30)}}><Word w={w.t.replace(/[.,?]$/, '')} fs={fs} /></span>)}
+    <span style={{position: 'relative', display: 'inline-block', padding: key2 ? `${fs * 0.05}px ${fs * 0.22}px` : `${fs * 0.05}px 0`, opacity: p, transform: `translateY(${(1 - p) * 40}px)`, filter: `blur(${(1 - p) * 12}px)`}}>
+      {key2 && <span style={{position: 'absolute', inset: 0, borderRadius: fs * 0.24, background: 'linear-gradient(180deg, rgba(255,255,255,.2), rgba(124,196,255,.12))', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,.28)'}} />}
+      <span style={{position: 'relative', fontFamily: SANS, fontWeight: key2 ? 800 : 700, fontSize: fs, lineHeight: 1.1, letterSpacing: '0.005em', ...(key2 ? {color: '#7cc4ff'} : {backgroundImage: 'linear-gradient(180deg, #ffffff, #e6e9f2)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', WebkitTextFillColor: 'transparent'})}}>{w}</span>
+    </span>
+  );
+};
+const Captions: React.FC<{y: number}> = ({y}) => {
+  const f = useCurrentFrame(); const {width, height} = useVideoConfig();
+  const r = width === 1080 && height === 1350 ? '4x5' : '1x1';
+  const g = groupAt(f); if (!g) return null;
+  const fs = 68 * width / 1080;
+  return (
+    <div style={{position: 'absolute', left: '5%', right: '5%', top: boxTop(r) + width * y, transform: 'translateY(-50%)', textAlign: 'center', display: 'flex', flexWrap: 'nowrap', justifyContent: 'center', alignItems: 'center', gap: `0 ${fs * 0.26}px`, filter: 'drop-shadow(0 8px 24px rgba(0,0,0,.45)) drop-shadow(0 0 12px rgba(255,255,255,.2))'}}>
+      {g.words.map((w, i) => <CapWord key={i} w={w.t.replace(/[.,?]$/, '')} key2={isKey(w.t)} f={f} startF={E(w.s) * 30} fs={fs} />)}
     </div>
   );
 };
@@ -102,7 +99,7 @@ const Hook: React.FC = () => {
   const r = width === 1080 && height === 1350 ? '4x5' : '1x1';
   const t0 = M.hook[0] * 30, e0 = M.hook[1] * 30; const s = width / 1080;
   const plate = prog(f, t0 - 3, t0 + 6, easeOut), laser = prog(f, t0 + 2, t0 + 14, Easing.inOut(Easing.cubic)), out = 1 - prog(f, e0, e0 + 8, Easing.inOut(Easing.cubic));
-  if (f < t0 - 3 || f > e0 + 9) return null;
+  if (!inSpec('hook', f)) return null;
   const fs = 50 * s;
   const line = Math.min(1, Math.min(laser * 8, (1 - laser) * 8));
   return (
@@ -110,7 +107,7 @@ const Hook: React.FC = () => {
       <div style={{padding: `${22 * s}px ${34 * s}px`, borderRadius: 22 * s, background: 'rgba(255,255,255,.12)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', border: '1px solid rgba(255,255,255,.3)', boxShadow: '0 12px 40px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.25)'}}>
         <div style={{position: 'relative', whiteSpace: 'nowrap', display: 'flex', alignItems: 'baseline', gap: fs * 0.3, lineHeight: 1.1}}>
           <div style={{display: 'flex', alignItems: 'baseline', gap: fs * 0.3, clipPath: `inset(-30px ${(1 - laser) * 100}% -30px -10px)`, color: '#fff', textShadow: TXT_SH}}>
-            <span style={{fontFamily: SERIF, fontStyle: 'italic', fontSize: fs * 1.3}}>AI</span>
+            <span style={{fontFamily: SANS, fontWeight: 800, fontSize: fs}}>AI</span>
             <span style={{fontFamily: SANS, fontWeight: 700, fontSize: fs, letterSpacing: '0.02em'}}>is not going to</span>
             <span style={{fontFamily: SANS, fontWeight: 800, fontSize: fs}}>replace us</span>
           </div>
@@ -126,7 +123,7 @@ const HookLine: React.FC<{words: W[]; holdEndSec: number}> = ({words, holdEndSec
   const f = useCurrentFrame(); const {width, height} = useVideoConfig();
   const r = width === 1080 && height === 1350 ? '4x5' : '1x1'; const s = width / 1080;
   const endF = holdEndSec * 30, outP = prog(f, endF, endF + 12, Easing.inOut(Easing.cubic));
-  if (f > endF + 13) return null;
+  if (!inSpec('hook2', f)) return null;
   const fs = 52 * s;
   return (
     <div style={{position: 'absolute', left: 0, right: 0, top: boxTop(r) + width * 0.655, display: 'flex', justifyContent: 'center', opacity: 1 - outP, transform: `translateY(${outP * 10}px)`}}>
@@ -137,7 +134,7 @@ const HookLine: React.FC<{words: W[]; holdEndSec: number}> = ({words, holdEndSec
           return (
             <span key={i} style={{position: 'relative', display: 'inline-block', padding: isR ? `${fs * 0.04}px ${fs * 0.18}px` : 0, margin: isR ? `0 ${-fs * 0.18}px` : 0, opacity: f < E(w.s) * 30 ? 0 : 1, transform: `translateY(${(1 - p) * 12}px)`}}>
               {isR && <span style={{position: 'absolute', inset: 0, borderRadius: fs * 0.22, background: 'linear-gradient(90deg, rgba(56,140,255,.5), rgba(120,90,255,.4))', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,.35)', boxShadow: '0 4px 20px rgba(60,90,220,.35)', clipPath: `inset(-10px ${(1 - sweep) * 100}% -10px 0)`}} />}
-              <span style={{position: 'relative', color: '#fff', textShadow: cap2, ...(ai ? {fontFamily: SERIF, fontStyle: 'italic', fontSize: fs * 1.3, fontWeight: 400} : {fontFamily: SANS, fontWeight: isR ? 800 : 700, fontSize: fs, letterSpacing: '0.02em'})}}>{t}</span>
+              <span style={{position: 'relative', color: '#fff', textShadow: cap2, ...(ai ? {fontFamily: SANS, fontSize: fs, fontWeight: 800, letterSpacing: '0.02em'} : {fontFamily: SANS, fontWeight: isR ? 800 : 700, fontSize: fs, letterSpacing: '0.02em'})}}>{t}</span>
             </span>
           );
         })}
@@ -155,7 +152,7 @@ const LowerThird: React.FC = () => {
   const rv = (x: number, y: number) => 1 - prog(f, o + x, o + y, Easing.inOut(Easing.cubic));
   const IN = LT_IN_F, OUT = LT_OUT_F;
   const dot = Math.min(fw(0, 5), rv(OUT - 5, OUT)), line = Math.min(fw(3, 9), rv(OUT - 9, OUT - 3)), photo = Math.min(fw(4, 11), rv(2, 9)), text = Math.min(fw(6, IN), rv(0, 8));
-  if (f < a - 1 || f > o + OUT + 1) return null;
+  if (!inSpec('idLT', f)) return null;
   const R = 44 * s, LH = 96 * s;
   return (
     <div style={{position: 'absolute', left: width * 0.06, top: boxTop(r) + width * 0.60, height: LH, display: 'flex', alignItems: 'center'}}>
@@ -177,7 +174,7 @@ const Brand: React.FC = () => {
   const r: Ratio = width === 1080 && height === 1350 ? '4x5' : '1x1';
   const a = M.brand[0] * 30 + 10, e = M.brand[1] * 30;
   const p = prog(f, a, a + 12), q = prog(f, a + 5, a + 17), out = 1 - prog(f, e - 6, e);
-  if (f < a - 1 || f > e) return null;
+  if (!inSpec('brand', f)) return null;
   const L = brandLockupRect(r), sz = 104 * width / 1080;
   return (
     <div style={{position: 'absolute', left: L.x0, width: L.x1 - L.x0, top: L.y0, height: L.y1 - L.y0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 22 * width / 1080, opacity: out}}>
@@ -190,8 +187,8 @@ const Brand: React.FC = () => {
 /* ---------- moment 5: "If not," + HOW IS IT POSSIBLE? (founder's words, word-synced) ---------- */
 const HowTitle: React.FC = () => {
   const f = useCurrentFrame(); const {width, height} = useVideoConfig();
-  const a = E(22.8) * 30, e = M.howBack * 30;
-  if (f < a || f > e + 4) return null;
+  const e = M.howBack * 30;
+  if (!inSpec('how', f)) return null;
   const out = 1 - prog(f, e - 6, e);
   const y = (height - width * 0.68) / 4;
   const fs = width * 0.056;
@@ -199,7 +196,7 @@ const HowTitle: React.FC = () => {
   const rv = (sx: number) => { const p = prog(f, E(sx) * 30, E(sx) * 30 + 9); return {opacity: p, transform: `translateY(${(1 - p) * 14}px)`, filter: `blur(${(1 - p) * 8}px)`}; };
   return (
     <div style={{position: 'absolute', left: 0, right: 0, top: Math.max(y, fs * 0.8), transform: 'translateY(-50%)', textAlign: 'center', opacity: out, display: 'flex', justifyContent: 'center', alignItems: 'baseline', whiteSpace: 'nowrap', columnGap: fs * 0.26}}>
-      <span style={{...rv(22.8), fontFamily: SERIF, fontStyle: 'italic', fontSize: fs * 1.25, color: '#0d1330', textShadow: '0 2px 18px rgba(70,110,255,.28)', marginRight: fs * 0.1}}>If not,</span>
+      <span style={{...rv(22.8), fontFamily: SANS, fontWeight: 700, fontSize: fs, color: '#0d1330', textShadow: '0 2px 18px rgba(70,110,255,.28)', marginRight: fs * 0.1}}>If not,</span>
       {wd.map((w, i) => <span key={i} style={{...rv(w.s), fontFamily: SANS, fontWeight: 800, fontSize: fs, backgroundImage: GLASS_TXT, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', WebkitTextFillColor: 'transparent'}}>{w.t}</span>)}
     </div>
   );
@@ -210,7 +207,7 @@ const BigNo: React.FC = () => {
   const f = useCurrentFrame(); const {width, height} = useVideoConfig();
   const r = width === 1080 && height === 1350 ? '4x5' : '1x1';
   const a = M.repeatNO[0] * 30 + 4, e = M.repeatNO[1] * 30 + 8;
-  if (f < a || f > e) return null;
+  if (!inSpec('no', f)) return null;
   const p = prog(f, a, a + 6, easeOut), out = 1 - prog(f, e - 6, e);
   return (
     <div style={{position: 'absolute', left: 0, right: 0, top: boxTop(r) + width * 0.75, transform: `translateY(-50%) scale(${1.3 - 0.3 * p})`, textAlign: 'center', opacity: Math.max(p * out, 0.001), fontFamily: SANS, fontWeight: 800, fontSize: width * 0.25, lineHeight: 1, letterSpacing: '-0.03em', color: '#fff', WebkitTextStroke: `${SW} ${STROKE}`, paintOrder: 'stroke fill', textShadow: `0 2px 10px rgba(0,0,0,.45), 0 0 ${width * 0.05}px rgba(255,255,255,.5), 0 0 ${width * 0.12}px ${BRAND.violet}`}}>NO.</div>
@@ -222,7 +219,7 @@ const ManualTask: React.FC = () => {
   const f = useCurrentFrame(); const {width, height} = useVideoConfig();
   const r = width === 1080 && height === 1350 ? '4x5' : '1x1';
   const a = Math.round(T.manual[0] * 30), e = Math.round(T.manual[1] * 30) + 8;
-  if (f < a - 1 || f > e + 10) return null;
+  if (!inSpec('manual', f)) return null;
   const p = prog(f, a, a + 8, easeOut), out = 1 - prog(f, e, e + 8);
   const fs = 58 * width / 1080, s = width / 1080, bt = boxTop(r);
   return (
@@ -247,7 +244,7 @@ const Final: React.FC = () => {
   const f = useCurrentFrame(); const {width, height} = useVideoConfig();
   const r = width === 1080 && height === 1350 ? '4x5' : '1x1';
   const a = M.automate * 30;
-  if (f < a - 2) return null;
+  if (!inSpec('automate', f)) return null;
   const p = prog(f, a, a + 12, easeOut), q = prog(f, a + 6, a + 18, easeOut), out = 1 - prog(f, TALK_SEC * 30 - 4, TALK_SEC * 30);
   const fs = width * 0.115, bt = boxTop(r);
   const st = {WebkitTextStroke: `${SW} ${STROKE}`, paintOrder: 'stroke fill'} as React.CSSProperties;
@@ -255,7 +252,7 @@ const Final: React.FC = () => {
     <div style={{position: 'absolute', inset: 0, opacity: out}}>
       <div style={{position: 'absolute', left: 0, right: 0, top: bt + width * 0.73, transform: 'translateY(-50%)', textAlign: 'center', lineHeight: 1}}>
         <div style={{...st, fontFamily: SANS, fontWeight: 800, fontSize: fs, color: '#fff', textTransform: 'uppercase', opacity: Math.max(p, 0.001), transform: `scale(${1.15 - 0.15 * p})`, filter: `blur(${(1 - p) * 14}px)`, textShadow: `0 0 ${fs * 0.2}px rgba(255,255,255,.5), 0 0 ${fs * 0.5}px ${BRAND.cyan}`}}>Automate</div>
-        <div style={{...st, fontFamily: SERIF, fontStyle: 'italic', fontSize: fs * 0.95, color: '#fff', opacity: Math.max(q, 0.001), transform: `translateY(${(1 - q) * 16}px)`, textShadow: `0 0 ${fs * 0.2}px rgba(255,255,255,.5), 0 0 ${fs * 0.5}px ${BRAND.violet}`}}>that.</div>
+        <div style={{...st, fontFamily: SANS, fontWeight: 800, textTransform: 'uppercase', fontSize: fs * 0.8, color: '#fff', opacity: Math.max(q, 0.001), transform: `translateY(${(1 - q) * 16}px)`, textShadow: `0 0 ${fs * 0.2}px rgba(255,255,255,.5), 0 0 ${fs * 0.5}px ${BRAND.violet}`}}>that.</div>
       </div>
       {[[22, 62, 3, 70], [78, 60, 6, 90], [70, 84, 9, 60], [28, 84, 12, 80], [50, 62, 15, 50], [86, 76, 18, 60]].map(([x, y, d, sz], i) => <Sparkle key={i} x={x} y={(bt + width * y / 100) / height * 100} d={a + d} sz={sz * width / 1080} />)}
     </div>
@@ -299,13 +296,13 @@ const Cta: React.FC<{props: Props}> = ({props}) => {
     <AbsoluteFill>
       <StripeBg tv={1} />
       <div style={{position: 'absolute', left: 0, right: 0, top: height * 0.40, transform: 'translateY(-50%)', textAlign: 'center', lineHeight: 1.05}}>
-        <div style={{...rise(p1), fontFamily: SERIF, fontStyle: 'italic', fontSize: 120 * s, color: '#0d1330', textShadow: '0 2px 18px rgba(70,110,255,.28)'}}>Part</div>
+        <div style={{...rise(p1), fontFamily: SANS, fontWeight: 700, fontSize: 110 * s, color: '#0d1330', textShadow: '0 2px 18px rgba(70,110,255,.28)'}}>Part</div>
         <div style={{...rise(p1), fontFamily: SANS, fontWeight: 800, fontSize: 200 * s, backgroundImage: GLASS_TXT, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', WebkitTextFillColor: 'transparent'}}>ONE</div>
       </div>
       <div style={{position: 'absolute', left: 0, right: 0, top: height * 0.66, display: 'flex', justifyContent: 'center', ...rise(chip)}}>
         <div style={{display: 'inline-flex', alignItems: 'center', gap: 14 * s, padding: `${20 * s}px ${38 * s}px`, borderRadius: 999, background: 'linear-gradient(90deg, rgba(56,140,255,.9), rgba(120,90,255,.85))', border: '1.5px solid rgba(255,255,255,.55)', boxShadow: '0 10px 30px rgba(60,80,200,.35), inset 0 1px 0 rgba(255,255,255,.5)', fontFamily: SANS, fontWeight: 800, fontSize: 38 * s, color: '#fff', whiteSpace: 'nowrap'}}>Follow for Part 2</div>
       </div>
-      <div style={{position: 'absolute', left: 0, right: 0, top: height * 0.80, textAlign: 'center', opacity: chip * out * 0.8, fontFamily: SERIF, fontStyle: 'italic', fontSize: 32 * s, color: '#2a3460'}}>fansachat.com</div>
+      <div style={{position: 'absolute', left: 0, right: 0, top: height * 0.80, textAlign: 'center', opacity: chip * out * 0.8, fontFamily: SANS, fontWeight: 700, fontSize: 32 * s, color: '#2a3460'}}>fansachat.com</div>
     </AbsoluteFill>
   );
 };
@@ -442,7 +439,7 @@ export const Talk60v2: React.FC<Props> = (props) => {
         <Brand />
         <HowTitle />
         <BigNo />
-        <HookLine words={hk2} holdEndSec={E(35.2 + 0.325) + 0.25} />
+        <HookLine words={hk2} holdEndSec={HOOK2_HOLD} />
         <ManualTask />
         <Final />
       </Sequence>
