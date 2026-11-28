@@ -124,6 +124,6 @@ CUES.push(
   {file: SFX.whoosh, at: E(22.6) - 0.3, vol: 0.45},
   {file: SFX.zoomBack, at: E(31.2) - 0.15, vol: 0.4},
   {file: SFX.glitch, at: E(39.3), vol: 0.5}, {file: SFX.glitch, at: E(42.4) - 0.33, vol: 0.4},
-  {file: SFX.whoosh, at: E(43.2) + 0.1, vol: 0.4}, {file: SFX.zoomBack, at: E(43.2) + 3.0, vol: 0.4},
+  {file: SFX.whoosh, at: E(43.2) - 0.6, vol: 0.4}, {file: SFX.zoomBack, at: E(43.2) + 1.9, vol: 0.4},
   {file: SFX.glitch, at: TALK_SEC - 0.07, vol: 0.45}, {file: SFX.whoosh, at: TALK_SEC - 0.1, vol: 0.45},
 );

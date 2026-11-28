@@ -24,19 +24,24 @@ export const spec = (name: string) => SPECIALS.find((s) => s.name === name)!;
 export const inSpec = (name: string, f: number) => { const s = spec(name); return f >= s.a && f <= s.b; };
 
 export type Group = {words: W[]; a: number; b: number};
+export const FUNC = new Set(['a', 'an', 'the', 'to', 'is', 'it', 'we', 'you', 'i', "i'm", 'and', 'if', 'of', 'my', 'not', 'going', 'gonna', 'so', 'all', 'what', 'how', 'can', 'will', 'are', 'do', 'that', 'there', 'in', 'on', 'at', 'for', 'our', 'your', 'today', 'about', "let's"]);
+export const isFunc = (t: string) => FUNC.has(t.toLowerCase().replace(/[^a-z']/g, ''));
 const LEAD = 4; // entry starts 4 f before the spoken word
 export const GROUPS: Group[] = (() => {
   const raw: W[][] = []; let cur: W[] = [];
   const len = (ws: W[]) => ws.map((w) => w.t).join(' ').length;
+  // 1-3 words, <=20 chars, phrase-aware: function words attach to the next content word, a content word closes the group at punctuation/pause/2nd content word
   WORDS.forEach((w, i) => {
     const nxt = WORDS[i + 1];
     cur.push(w);
-    // groups of 10-20 chars: merge forward until >=10, break before >20, at punctuation or at pauses > 250 ms
-    const boundary = /[.,?!]$/.test(w.t) || (nxt && nxt.s - w.e > 0.25);
-    if (!nxt || (len(cur) >= 10 && boundary) || len([...cur, nxt]) > 20) { raw.push(cur); cur = []; }
+    const sentEnd = /[.?!]$/.test(w.t), boundary = sentEnd || /,$/.test(w.t) || (nxt && nxt.s - w.e > 0.25);
+    const overflow = nxt && len([...cur, nxt]) > 20;
+    const content = !isFunc(w.t);
+    const nContent = cur.filter((x) => !isFunc(x.t)).length;
+    const full = sentEnd || (content && (boundary || (nxt && isFunc(nxt.t)) || nContent >= 2)) || cur.length >= 3;
+    const nextUs = nxt && /^us[.?!]?$/i.test(nxt.t) && cur.length < 4 && !sentEnd;
+    if (!nxt || overflow || (!nextUs && (full || (boundary && nContent > 0)))) { raw.push(cur); cur = []; }
   });
-  const lastG = raw[raw.length - 1], prevG = raw[raw.length - 2];
-  if (lastG && prevG && len(lastG) < 10 && len([...prevG, ...lastG]) <= 20) { prevG.push(...lastG); raw.pop(); }
   const g = raw.map((ws) => ({words: ws, a: F(E(ws[0].s)) - LEAD, b: 0}));
   g.forEach((x, i) => {
     const lastE = F(E(x.words[x.words.length - 1].e));

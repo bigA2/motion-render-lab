@@ -55,7 +55,9 @@ export const VirtualRoom: React.FC<{f: number}> = ({f}) => {
       <AbsoluteFill style={{overflow: 'hidden', background: '#031024'}}>
         <OffthreadVideo src={staticFile(D + 'refs/vr_19583.mp4')} muted style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${z})`}} />
       </AbsoluteFill>
-      <Img src={staticFile(D + `matte/${String(idx).padStart(4, '0')}.png`)} style={{position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter: 'drop-shadow(0 0 6px rgba(120,200,255,.5))'}} />
+      <AbsoluteFill style={{background: 'radial-gradient(ellipse at 50% 45%, rgba(10,26,58,0) 38%, rgba(10,26,58,.75) 100%)'}} />
+      <svg width={0} height={0} style={{position: 'absolute'}}><filter id="matteEdge" x="-5%" y="-5%" width="110%" height="110%" colorInterpolationFilters="sRGB"><feMorphology in="SourceAlpha" operator="erode" radius="2" result="er" /><feGaussianBlur in="er" stdDeviation="1.5" result="bl" /><feComposite in="SourceGraphic" in2="bl" operator="in" /></filter></svg>
+      <Img src={staticFile(D + `matte/${String(idx).padStart(4, '0')}.png`)} style={{position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter: 'url(#matteEdge) drop-shadow(0 0 6px rgba(120,200,255,.5))'}} />
       <div style={{position: 'absolute', top: 0, bottom: 0, left: `${line}%`, width: 6, background: 'linear-gradient(90deg, transparent, #bfeaff, transparent)', boxShadow: '0 0 30px 8px rgba(100,200,255,.7)', opacity: open > 0 && open < 1 ? 1 : 0}} />
     </AbsoluteFill>
   );

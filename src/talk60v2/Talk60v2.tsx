@@ -1,11 +1,11 @@
 import React, {useEffect, useState} from 'react';
 import {AbsoluteFill, Audio, Easing, Img, Loop, OffthreadVideo, Sequence, continueRender, delayRender, interpolate, random, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {loadFont as loadMont} from '@remotion/google-fonts/Montserrat';
-import {GROUPS, HOOK2_HOLD, groupAt, inSpec, spec} from './schedule';
+import {GROUPS, HOOK2_HOLD, groupAt, inSpec, isFunc, spec} from './schedule';
 import {BRAND, CTA_SEC, CUES, E, M, MUSIC, PHRASES, SEGS, TALK_SEC, W, WORDS, isKey, wordAt} from './words';
 import {easeOut, prog} from './fx/util';
 import {CAL, CHEST, HIDE, LT_IN_F, LT_OUT_F, T, boxTop, brandLockupRect, calCam, calEnd, calK, frameXf, howT, brandT, Ratio} from './layout';
-import {CAP, CalendarUI, Capsule} from './fx/Calendar';
+import {CalendarUI} from './fx/Calendar';
 import {GearOrbit} from './fx/Gear';
 import {TEv, TransOverlay, VR_A, VirtualRoom, stageFx} from './fx/V33';
 
@@ -50,12 +50,13 @@ const Word: React.FC<{w: string; fs: number; style?: React.CSSProperties; forceK
 };
 
 /** the ONE caption track: scheduler groups (10-20 chars), per-word entry translateY 40->0 + opacity + blur 12->0, 8 f easeOutCubic, 4 f before the word */
-const CapWord: React.FC<{w: string; key2?: boolean; f: number; startF: number; fs: number}> = ({w, key2, f, startF, fs}) => {
+const CapWord: React.FC<{w: string; key2?: boolean; filler?: boolean; f: number; startF: number; fs: number}> = ({w, key2, filler, f, startF, fs: fs0}) => {
   const p = prog(f, startF - 4, startF + 4, cubicOut);
+  const fs = fs0 * (key2 ? 1.35 : filler ? 0.85 : 1);
   return (
     <span style={{position: 'relative', display: 'inline-block', padding: key2 ? `${fs * 0.05}px ${fs * 0.22}px` : `${fs * 0.05}px 0`, opacity: p, transform: `translateY(${(1 - p) * 40}px)`, filter: `blur(${(1 - p) * 12}px)`}}>
       {key2 && <span style={{position: 'absolute', inset: 0, borderRadius: fs * 0.24, background: 'linear-gradient(180deg, rgba(255,255,255,.2), rgba(124,196,255,.12))', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,.28)'}} />}
-      <span style={{position: 'relative', fontFamily: SANS, fontWeight: key2 ? 800 : 700, fontSize: fs, lineHeight: 1.1, letterSpacing: '0.005em', ...(key2 ? {color: '#7cc4ff'} : {backgroundImage: 'linear-gradient(180deg, #ffffff, #e6e9f2)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', WebkitTextFillColor: 'transparent'})}}>{w}</span>
+      <span style={{position: 'relative', fontFamily: SANS, fontWeight: key2 ? 800 : 700, fontSize: fs, lineHeight: 1.1, letterSpacing: '0.005em', color: key2 ? '#7cc4ff' : filler ? 'rgba(255,255,255,.82)' : '#fff', textShadow: '0 2px 18px rgba(0,0,0,0.55)'}}>{w}</span>
     </span>
   );
 };
@@ -64,9 +65,13 @@ const Captions: React.FC<{y: number}> = ({y}) => {
   const r = width === 1080 && height === 1350 ? '4x5' : '1x1';
   const g = groupAt(f); if (!g) return null;
   const fs = 68 * width / 1080;
+  const k = width / 1080, p0 = prog(f, E(g.words[0].s) * 30 - 4, E(g.words[0].s) * 30 + 4, cubicOut);
   return (
-    <div style={{position: 'absolute', left: '5%', right: '5%', top: boxTop(r) + width * y, transform: 'translateY(-50%)', textAlign: 'center', display: 'flex', flexWrap: 'nowrap', justifyContent: 'center', alignItems: 'center', gap: `0 ${fs * 0.26}px`, filter: 'drop-shadow(0 8px 24px rgba(0,0,0,.45)) drop-shadow(0 0 12px rgba(255,255,255,.2))'}}>
-      {g.words.map((w, i) => <CapWord key={i} w={w.t.replace(/[.,?]$/, '')} key2={isKey(w.t)} f={f} startF={E(w.s) * 30} fs={fs} />)}
+    <div style={{position: 'absolute', left: '5%', right: '5%', top: boxTop(r) + width * y, transform: 'translateY(-50%)', display: 'flex', justifyContent: 'center'}}>
+      <div style={{position: 'relative', display: 'flex', flexWrap: 'nowrap', alignItems: 'center', gap: `0 ${fs * 0.26}px`, padding: `${10 * k}px ${22 * k}px`}}>
+        <div style={{position: 'absolute', inset: 0, borderRadius: 18 * k, background: 'rgba(10,12,20,0.38)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', opacity: p0, transform: `translateY(${(1 - p0) * 40}px)`}} />
+        {g.words.map((w, i) => <CapWord key={i} w={w.t.replace(/[.,?]$/, '')} key2={isKey(w.t)} filler={!isKey(w.t) && isFunc(w.t)} f={f} startF={E(w.s) * 30} fs={fs} />)}
+      </div>
     </div>
   );
 };
@@ -228,9 +233,6 @@ const ManualTask: React.FC = () => {
       <div style={{position: 'absolute', left: '5%', right: '5%', top: bt + width * 0.68, transform: `translateY(-50%) translateY(${(1 - p) * 14}px)`, textAlign: 'center', display: 'flex', justifyContent: 'center', alignItems: 'baseline', gap: fs * 0.28}}>
         <Word w="every day" fs={fs} /><span style={{fontFamily: SANS, fontSize: fs, color: '#fff', WebkitTextStroke: `${SW} ${STROKE}`, paintOrder: 'stroke fill'}}>·</span><Word w="manual task" fs={fs} forceKey />
       </div>
-      <div style={{position: 'absolute', left: width * 0.04, top: bt + width * 0.535, opacity: p, transform: `translateY(${(1 - p) * 14}px) scale(${0.92 + 0.08 * p})`}}>
-        <Capsule text="Manual task" grad={CAP.manual} glow="rgba(0,201,167,.45)" scale={s} />
-      </div>
       <div style={{position: 'absolute', left: width * 0.73, top: bt + width * 0.42}}><GearOrbit start={a} size={width * 0.2} /></div>
     </div>
   );
@@ -309,35 +311,13 @@ const Cta: React.FC<{props: Props}> = ({props}) => {
   );
 };
 
-/* ---------- intro pixel dissolve (SVG feMorphology mosaic, steps 48,24,12,6,3,1 px) + scan-glitch slices + red flash ---------- */
-const PIX = [48, 24, 12, 6, 3];
-const pixStep = (f: number) => (f < 4 ? 0 : f < 8 ? 1 : f < 12 ? 2 : f < 16 ? 3 : f < 20 ? 4 : -1);
-const PixDefs: React.FC = () => (
-  <svg width={0} height={0} style={{position: 'absolute'}}>
-    {PIX.map((k) => (
-      <filter key={k} id={`px${k}`} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
-        <feFlood x={k / 2 - 1} y={k / 2 - 1} width={2} height={2} />
-        <feComposite width={k} height={k} />
-        <feTile result="t" />
-        <feComposite in="SourceGraphic" in2="t" operator="in" />
-        <feMorphology operator="dilate" radius={k / 2} />
-      </filter>
-    ))}
-  </svg>
-);
-const SLICES = [{a: 3, y0: 22, y1: 30, dx: 14}, {a: 7, y0: 55, y1: 63, dx: -10}, {a: 11, y0: 38, y1: 44, dx: 8}, {a: 15, y0: 70, y1: 77, dx: -6}];
-const IntroGlitch: React.FC = () => {
-  const f = useCurrentFrame();
-  const sl = SLICES.find((x) => f >= x.a && f < x.a + 2);
-  const red = f < 12 ? 0.5 * (1 - f / 12) * (f < 2 ? 0.4 : 1) : 0;
-  return (
-    <>
-      {sl && <AbsoluteFill style={{clipPath: `inset(${sl.y0}% 0 ${100 - sl.y1}% 0)`, transform: `translateX(${sl.dx}px)`, filter: 'drop-shadow(-5px 0 0 rgba(255,40,80,.8)) drop-shadow(5px 0 0 rgba(30,225,255,.8))'}}>
-        <OffthreadVideo src={staticFile(D + 'footage.mp4')} startFrom={Math.round(SEGS[0].s * 30)} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
-      </AbsoluteFill>}
-      {red > 0 && <AbsoluteFill style={{background: `rgba(255,30,60,${red})`, mixBlendMode: 'screen'}} />}
-    </>
-  );
+/* ---------- intro (v3.4): zoom-blur + light-leak sweep, no pixelation ---------- */
+const INTRO_F = 14;
+const introP = (f: number) => prog(f, 0, INTRO_F, Easing.out(Easing.cubic));
+const IntroLeak: React.FC<{f: number}> = ({f}) => {
+  if (f >= 10) return null;
+  const p = f / 10, c = -30 + 160 * p;
+  return <AbsoluteFill style={{mixBlendMode: 'screen', opacity: 0.6 * Math.sin(Math.PI * p), background: `linear-gradient(100deg, transparent ${c - 30}%, rgba(255,250,235,1) ${c}%, transparent ${c + 30}%)`}} />;
 };
 
 /* ---------- section transitions (v3.3): stage-level, each with an SFX cue in words.ts ---------- */
@@ -356,7 +336,7 @@ export const Talk60v2: React.FC<Props> = (props) => {
   const is45 = props.ratio === '4x5';
   const xf = frameXf(f, props.ratio);
   const ht = howT(f), bt = Math.max(0, brandT(f));
-  const intro = 1 - prog(f, 0, 15, Easing.out(Easing.cubic)); // 0.9 -> 1 landing
+  const ip = introP(f); // 0 -> 1 over 14 f: footage scale 1.25 -> 1, blur 14 -> 0
   const cam = xf.cam;
   const zoomed = Math.max(ht, bt);
   const inCal = f >= CAL.c0 && f < calEnd;
@@ -366,15 +346,14 @@ export const Talk60v2: React.FC<Props> = (props) => {
   const boxTopPx = boxTop(props.ratio);
   const tag = WORDS.filter((w) => w.s >= 10.5 && w.s <= 12.5), hk2 = WORDS.filter((w) => w.s >= 32.8 && w.s <= 35.2);
   const cuePlay = props.preview !== false;
-  const ps = pixStep(f);
-  const radius = inCal ? Math.max(is45 ? 28 : 0, 64 * kk) : is45 ? 28 : Math.max(28 * zoomed, 28 * intro);
-  const framed = is45 || zoomed > 0.01 || intro > 0.01 || inCal;
-  const bw = inCal ? 2 / Math.max(0.3, cc.s) : Math.max(1, 2 * (is45 ? 1 : Math.max(zoomed, intro)));
-  const glowPx = inCal ? 50 * kk : is45 ? 36 : 50 * Math.max(zoomed, intro);
+  const radius = inCal ? Math.max(is45 ? 28 : 0, 64 * kk) : is45 ? 28 : 28 * zoomed;
+  const framed = is45 || zoomed > 0.01 || inCal;
+  const bw = inCal ? 2 / Math.max(0.3, cc.s) : Math.max(1, 2 * (is45 ? 1 : zoomed));
+  const glowPx = inCal ? 50 * kk : is45 ? 36 : 50 * zoomed;
   const boxStyle = (s: number, tx: number, ty: number): React.CSSProperties => ({position: 'absolute', left: 0, top: boxTopPx, width, height: width, transform: `translate(${tx}px, ${ty}px) scale(${s})`, borderRadius: radius, overflow: 'hidden', background: '#000', border: framed ? `${bw}px solid ${BRAND.cyan}66` : 'none', boxShadow: framed ? `0 0 ${glowPx}px ${BRAND.cyan}55` : 'none'});
   const footage = (withFx: boolean) => (
-    <div style={{position: 'absolute', inset: 0, transformOrigin: '50% 38%', transform: `scale(${cam}) translateX(${shake}px)`, filter: whip > 0.02 ? `blur(${whip * 14}px)` : undefined}}>
-      <div style={{position: 'absolute', inset: 0, filter: withFx && ps >= 0 ? `url(#px${PIX[ps]})` : undefined, opacity: withFx && f < 8 ? 0.55 + 0.45 * (f / 8) : 1}}>
+    <div style={{position: 'absolute', inset: 0, transformOrigin: '50% 38%', transform: `scale(${cam * (withFx ? 1 + 0.25 * (1 - ip) : 1)}) translateX(${shake}px)`, filter: whip > 0.02 || (withFx && ip < 1) ? `blur(${Math.max(whip * 14, withFx ? 14 * (1 - ip) : 0)}px)` : undefined}}>
+      <div style={{position: 'absolute', inset: 0, }}>
         {SEGS.map((g, i) => {
           const from = Math.round(g.at * 30), next = i + 1 < SEGS.length ? Math.round(SEGS[i + 1].at * 30) : Math.round(TALK_SEC * 30);
           return (
@@ -384,7 +363,7 @@ export const Talk60v2: React.FC<Props> = (props) => {
           );
         })}
       </div>
-      {withFx && f < 20 && <Sequence from={0} durationInFrames={20} layout="none"><IntroGlitch /></Sequence>}
+      {withFx && <IntroLeak f={f} />}
       {withFx && <VirtualRoom f={f} />}
     </div>
   );
@@ -393,22 +372,25 @@ export const Talk60v2: React.FC<Props> = (props) => {
   const stageFilter = [fxs.blurX > 0.5 ? 'url(#mbx)' : '', rgbF].filter(Boolean).join(' ') || undefined;
   const card = (wx: number, wy: number) => ({s: cc.s, tx: (wx - cc.cx) * cc.s, ty: (wy - cc.cy) * cc.s});
   const fc = card(0, 0), cal = card(CAL.dx, 0);
+  const calBlur = `${Math.min(40, Math.abs(cc.vx) * 0.18).toFixed(1)} ${Math.min(40, Math.abs(cc.vy) * 0.18).toFixed(1)}`;
+  const calFlash = inCal ? (f === CAL.c0 + CAL.outEnd ? 0.4 : f === CAL.c0 + CAL.outEnd + 1 ? 0.2 : 0) : 0;
   return (
     <AbsoluteFill style={{background: '#0a0a0e'}}>
-      <PixDefs />
+      <svg width={0} height={0} style={{position: 'absolute'}}><filter id="calmb" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation={calBlur} /></filter></svg>
       <svg width={0} height={0} style={{position: 'absolute'}}><filter id="mbx" x="-20%" y="-5%" width="140%" height="110%"><feGaussianBlur stdDeviation={`${fxs.blurX} 0`} /></filter></svg>
       <AbsoluteFill style={{transform: `translateX(${fxs.tx}px) scale(${fxs.scale})`, filter: stageFilter}}>
       <StripeBg tv={Math.max(zoomed, kk)} />
       {inCal ? (
-        <div style={{position: 'absolute', inset: 0, transform: `rotate(${cc.rot}deg)`}}>
-          <div style={boxStyle(fc.s, fc.tx, fc.ty)}>{footage(false)}</div>
-          <div style={{...boxStyle(cal.s, cal.tx, cal.ty), background: '#f7f8fc'}}><CalendarUI local={f - CAL.c0 - CAL.ui} w={width} h={width} /></div>
+        <div style={{position: 'absolute', inset: 0, transform: `rotate(${cc.rot}deg)`, filter: 'url(#calmb)'}}>
+          {cc.oF > 0.001 && <div style={{position: 'absolute', inset: 0, opacity: cc.oF, transform: `scale(${0.9 + 0.1 * cc.oF})`}}><div style={boxStyle(fc.s, fc.tx, fc.ty)}>{footage(false)}</div></div>}
+          {cc.oC > 0.001 && <div style={{position: 'absolute', inset: 0, opacity: cc.oC, transform: `scale(${0.9 + 0.1 * cc.oC})`}}><div style={{...boxStyle(cal.s, cal.tx, cal.ty), background: '#f7f8fc'}}><CalendarUI local={f - CAL.c0 - CAL.ui} w={width} h={width} /></div></div>}
         </div>
       ) : (
         <div style={boxStyle(xf.s, xf.tx, xf.ty)}>{footage(true)}</div>
       )}
       </AbsoluteFill>
       <TransOverlay f={f} evs={TR} />
+      {calFlash > 0 && <AbsoluteFill style={{background: '#fff', opacity: calFlash, pointerEvents: 'none'}} />}
       <Sequence from={0} durationInFrames={Math.round(TALK_SEC * 30)} layout="none">
         <Captions y={0.68} />
         <Hook />
