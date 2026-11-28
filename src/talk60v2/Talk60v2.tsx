@@ -310,47 +310,130 @@ const Cta: React.FC<{props: Props}> = ({props}) => {
   );
 };
 
+/* ---------- intro pixel dissolve (SVG feMorphology mosaic, steps 48,24,12,6,3,1 px) + scan-glitch slices + red flash ---------- */
+const PIX = [48, 24, 12, 6, 3];
+const pixStep = (f: number) => (f < 4 ? 0 : f < 8 ? 1 : f < 12 ? 2 : f < 16 ? 3 : f < 20 ? 4 : -1);
+const PixDefs: React.FC = () => (
+  <svg width={0} height={0} style={{position: 'absolute'}}>
+    {PIX.map((k) => (
+      <filter key={k} id={`px${k}`} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
+        <feFlood x={k / 2 - 1} y={k / 2 - 1} width={2} height={2} />
+        <feComposite width={k} height={k} />
+        <feTile result="t" />
+        <feComposite in="SourceGraphic" in2="t" operator="in" />
+        <feMorphology operator="dilate" radius={k / 2} />
+      </filter>
+    ))}
+  </svg>
+);
+const SLICES = [{a: 3, y0: 22, y1: 30, dx: 14}, {a: 7, y0: 55, y1: 63, dx: -10}, {a: 11, y0: 38, y1: 44, dx: 8}, {a: 15, y0: 70, y1: 77, dx: -6}];
+const IntroGlitch: React.FC = () => {
+  const f = useCurrentFrame();
+  const sl = SLICES.find((x) => f >= x.a && f < x.a + 2);
+  const red = f < 12 ? 0.5 * (1 - f / 12) * (f < 2 ? 0.4 : 1) : 0;
+  return (
+    <>
+      {sl && <AbsoluteFill style={{clipPath: `inset(${sl.y0}% 0 ${100 - sl.y1}% 0)`, transform: `translateX(${sl.dx}px)`, filter: 'drop-shadow(-5px 0 0 rgba(255,40,80,.8)) drop-shadow(5px 0 0 rgba(30,225,255,.8))'}}>
+        <OffthreadVideo src={staticFile(D + 'footage.mp4')} startFrom={Math.round(SEGS[0].s * 30)} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+      </AbsoluteFill>}
+      {red > 0 && <AbsoluteFill style={{background: `rgba(255,30,60,${red})`, mixBlendMode: 'screen'}} />}
+    </>
+  );
+};
+
+/* ---------- virtual steps: echo clones (rembg alpha frames, skipped if the files are missing) ---------- */
+const CL = {from: 39.3, a: 39.5, b: 40.4};
+const srcOf = (te: number) => { const g = [...SEGS].reverse().find((x) => te >= x.at) ?? SEGS[0]; return g.s + (te - g.at); };
+const Clones: React.FC = () => {
+  const f = useCurrentFrame(); const [n, setN] = useState(0);
+  useEffect(() => {
+    const h = delayRender('clones manifest');
+    fetch(staticFile(D + 'clones/manifest.json')).then((r) => (r.ok ? r.json() : null)).then((j) => {setN(j?.n ?? 0); continueRender(h);}).catch(() => continueRender(h));
+  }, []);
+  const a = E(CL.a) * 30, b = E(CL.b) * 30;
+  if (!n || f < a || f > b + 8) return null;
+  const OFF = [-0.24, 0.24, 0.4], DL = [4, 8, 12], OP = [0.5, 0.38, 0.26];
+  return (
+    <AbsoluteFill>
+      {OFF.map((o, i) => {
+        const inP = prog(f, a + i * 3, a + i * 3 + 7), outP = 1 - prog(f, b, b + 8);
+        const idx = Math.min(n, Math.max(1, Math.round((srcOf((f - DL[i]) / 30) - CL.from) * 30) + 1));
+        return <Img key={i} src={staticFile(D + `clones/${String(idx).padStart(4, '0')}.png`)} onError={() => undefined} style={{position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: OP[i] * inP * outP, transform: `translateX(${o * 100 * (0.6 + 0.4 * inP)}%) scale(${0.97 - i * 0.02})`, filter: 'saturate(1.2) hue-rotate(-12deg)'}} />;
+      })}
+    </AbsoluteFill>
+  );
+};
+
+/* ---------- 'virtual tasks' world: full-screen cut to the network clip (cover, slow zoom, -15%) ---------- */
+const VwCut: React.FC = () => {
+  const f = useCurrentFrame();
+  const a = E(40.9) * 30, e = E(42.4) * 30;
+  if (f < a - 1 || f > e + 1) return null;
+  const op = Math.min(prog(f, a, a + 8, Easing.inOut(Easing.cubic)), 1 - prog(f, e - 8, e, Easing.inOut(Easing.cubic)));
+  const z = 1 + 0.06 * prog(f, a, e, (x) => x);
+  return (
+    <AbsoluteFill style={{opacity: op, overflow: 'hidden', background: '#000'}}>
+      <OffthreadVideo src={staticFile(D + 'refs/vw_31771.mp4')} muted style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${z})`}} />
+      <AbsoluteFill style={{background: 'rgba(0,0,0,.15)'}} />
+    </AbsoluteFill>
+  );
+};
+
 /* ---------- main ---------- */
 export const Talk60v2: React.FC<Props> = (props) => {
   useSerif();
   const f = useCurrentFrame(); const {width, height} = useVideoConfig();
-  const t = sec(f);
   const is45 = props.ratio === '4x5';
   const xf = frameXf(f, props.ratio);
   const ht = howT(f), bt = Math.max(0, brandT(f));
   const intro = 1 - prog(f, 0, 15, Easing.out(Easing.cubic)); // 0.9 -> 1 landing
   const cam = xf.cam;
   const zoomed = Math.max(ht, bt);
-  const radius = is45 ? 28 : Math.max(28 * zoomed, 28 * intro);
-  const calMove = xf.calendar;
-  const framed = is45 || zoomed > 0.01 || intro > 0.01 || calMove;
+  const inCal = f >= CAL.c0 && f < calEnd;
+  const kk = calK(f), cc = calCam(f);
   const whip = Math.sin(Math.PI * prog(f, M.howBack * 30, M.howBack * 30 + 10)) + Math.sin(Math.PI * prog(f, M.how[0] * 30, M.how[0] * 30 + 14)) * 0.5;
   const shake = f >= M.hook[0] * 30 && f < M.hook[0] * 30 + 6 ? (f % 2 ? 7 : -9) : 0;
   const boxTopPx = boxTop(props.ratio);
   const tag = WORDS.filter((w) => w.s >= 10.5 && w.s <= 12.5), hk2 = WORDS.filter((w) => w.s >= 32.8 && w.s <= 35.2);
   const cuePlay = props.preview !== false;
-  // calendar transition: frame slides LEFT with horizontal motion blur, calendar slides in from the right, frame returns from BELOW
-  const slide = prog(f, CAL.c0, CAL.c0 + CAL.out, Easing.inOut(Easing.cubic));
-  const motionBlur = calMove && f < calReturn ? Math.sin(Math.PI * slide) * 46 : calMove ? Math.sin(Math.PI * prog(f, calReturn, calReturn + CAL.up)) * 30 : 0;
-  const calOpacity = f >= calReturn + CAL.up ? 1 - prog(f, calReturn + CAL.up, calEnd) : 1;
-  const calX = f < CAL.c0 + CAL.out ? (1 - slide) * width : 0;
+  const ps = pixStep(f);
+  const radius = inCal ? Math.max(is45 ? 28 : 0, 64 * kk) : is45 ? 28 : Math.max(28 * zoomed, 28 * intro);
+  const framed = is45 || zoomed > 0.01 || intro > 0.01 || inCal;
+  const bw = inCal ? 2 / Math.max(0.3, cc.s) : Math.max(1, 2 * (is45 ? 1 : Math.max(zoomed, intro)));
+  const glowPx = inCal ? 50 * kk : is45 ? 36 : 50 * Math.max(zoomed, intro);
+  const boxStyle = (s: number, tx: number, ty: number): React.CSSProperties => ({position: 'absolute', left: 0, top: boxTopPx, width, height: width, transform: `translate(${tx}px, ${ty}px) scale(${s})`, borderRadius: radius, overflow: 'hidden', background: '#000', border: framed ? `${bw}px solid ${BRAND.cyan}66` : 'none', boxShadow: framed ? `0 0 ${glowPx}px ${BRAND.cyan}55` : 'none'});
+  const footage = (withFx: boolean) => (
+    <div style={{position: 'absolute', inset: 0, transformOrigin: '50% 38%', transform: `scale(${cam}) translateX(${shake}px)`, filter: whip > 0.02 ? `blur(${whip * 14}px)` : undefined}}>
+      <div style={{position: 'absolute', inset: 0, filter: withFx && ps >= 0 ? `url(#px${PIX[ps]})` : undefined, opacity: withFx && f < 8 ? 0.55 + 0.45 * (f / 8) : 1}}>
+        {SEGS.map((g, i) => {
+          const from = Math.round(g.at * 30), next = i + 1 < SEGS.length ? Math.round(SEGS[i + 1].at * 30) : Math.round(TALK_SEC * 30);
+          return (
+            <Sequence key={i} from={from} durationInFrames={Math.max(1, next - from)} layout="none">
+              <AbsoluteFill><OffthreadVideo src={staticFile(D + 'footage.mp4')} startFrom={Math.round(g.s * 30)} style={{width: '100%', height: '100%', objectFit: 'cover'}} /></AbsoluteFill>
+            </Sequence>
+          );
+        })}
+      </div>
+      {withFx && f < 20 && <Sequence from={0} durationInFrames={20} layout="none"><IntroGlitch /></Sequence>}
+      {withFx && <Clones />}
+    </div>
+  );
+  const card = (wx: number, wy: number) => ({s: cc.s, tx: (wx - cc.cx) * cc.s, ty: (wy - cc.cy) * cc.s});
+  const fc = card(0, 0), cal = card(CAL.dx, 0), ret = card(CAL.dx, CAL.dy);
   return (
     <AbsoluteFill style={{background: '#0a0a0e'}}>
-      <svg width={0} height={0} style={{position: 'absolute'}}><filter id="hblur" x="-30%" y="-5%" width="160%" height="110%"><feGaussianBlur stdDeviation={`${motionBlur} 0`} /></filter></svg>
-      <StripeBg tv={Math.max(zoomed, 0)} />
-      {calMove && <AbsoluteFill style={{opacity: calOpacity, transform: `translateX(${calX}px)`, filter: motionBlur > 0.5 && f < CAL.c0 + CAL.out ? 'url(#hblur)' : undefined}}><CalendarUI local={f - CAL.c0} /></AbsoluteFill>}
-      <div style={{position: 'absolute', left: 0, top: boxTopPx, width, height: width, transform: `translate(${xf.tx}px, ${xf.ty}px) scale(${xf.s})`, filter: motionBlur > 0.5 ? 'url(#hblur)' : undefined, borderRadius: calMove ? 36 : radius, overflow: 'hidden', background: '#000', border: framed ? `${Math.max(1, 2 * (is45 ? 1 : Math.max(zoomed, intro)))}px solid ${BRAND.cyan}66` : 'none', boxShadow: framed ? `0 0 ${is45 ? 36 : 50 * Math.max(zoomed, intro)}px ${BRAND.cyan}55` : 'none'}}>
-        <div style={{position: 'absolute', inset: 0, transformOrigin: '50% 38%', transform: `scale(${cam}) translateX(${shake}px)`, filter: whip > 0.02 ? `blur(${whip * 14}px)` : undefined}}>
-          {SEGS.map((g, i) => {
-            const from = Math.round(g.at * 30), next = i + 1 < SEGS.length ? Math.round(SEGS[i + 1].at * 30) : Math.round(TALK_SEC * 30);
-            return (
-              <Sequence key={i} from={from} durationInFrames={Math.max(1, next - from)} layout="none">
-                <AbsoluteFill><OffthreadVideo src={staticFile(D + 'footage.mp4')} startFrom={Math.round(g.s * 30)} style={{width: '100%', height: '100%', objectFit: 'cover'}} /></AbsoluteFill>
-              </Sequence>
-            );
-          })}
-        </div>
-      </div>
+      <PixDefs />
+      <StripeBg tv={Math.max(zoomed, kk)} />
+      {inCal ? (
+        <>
+          <div style={boxStyle(fc.s, fc.tx, fc.ty)}>{footage(false)}</div>
+          <div style={{...boxStyle(cal.s, cal.tx, cal.ty), background: '#f7f8fc'}}><CalendarUI local={f - CAL.c0 - CAL.ui} w={width} h={width} /></div>
+          {f >= CAL.c0 + 46 && <div style={boxStyle(ret.s, ret.tx, ret.ty)}>{footage(false)}</div>}
+        </>
+      ) : (
+        <div style={boxStyle(xf.s, xf.tx, xf.ty)}>{footage(true)}</div>
+      )}
+      <VwCut />
       <Sequence from={0} durationInFrames={Math.round(TALK_SEC * 30)} layout="none">
         <Captions y={0.68} />
         <Hook />
@@ -359,7 +442,7 @@ export const Talk60v2: React.FC<Props> = (props) => {
         <Brand />
         <HowTitle />
         <BigNo />
-        <BigPhrase words={hk2} top={0.64} fs={58 * width / 1080} bar={[4]} holdEndSec={E(35.2 + 0.325) + 0.25} />
+        <HookLine words={hk2} holdEndSec={E(35.2 + 0.325) + 0.25} />
         <ManualTask />
         <Final />
       </Sequence>

@@ -46,3 +46,16 @@ voice cut to the same segments (12 ms fades) -> arnndn (rnnoise-models sh.rnnn) 
 - **CTA**: 5 s card with the new headline, sub, glass pill button, 'Link in bio'. `cta.wav` slot kept. Total 48.4 s.
 - Kept: hook punch-in, how-it-works zoom with TV dust, music, SFX, audio chain.
 - **Verified** with placeholder media (a drawn face box): stills at hook, lower third, bar, hook repeat, calendar (3 phases), manual, automate, CTA in both ratios; `tsc` clean for `src/talk60v2`; safe-zone script OK. The full render and mux were not run. The calendar timing is judged from stills only.
+
+
+## v3.2 (founder fixes)
+1. Repeat hook (32.8-35.2): `HookLine`, one nowrap line, per-word rise, a single glass chip behind "replace" only (no duplicated text).
+2. Text stroke <= 1px everywhere + soft shadow `0 2px 10px rgba(0,0,0,.45)`.
+3. Hook 1.2-3.1: glass plate (12% white, blur 14, 1px border, r22) at 64% height; cyan laser line reveals the text L->R in 12 f.
+4. Lower third role line: 34px / 600.
+5. Title "If not," (serif italic) + "HOW IS IT POSSIBLE?" (sans 800 glass-blue gradient), word-synced to 22.8/24.3/24.6/24.8/24.9.
+6. Intro 0-0.8 s: SVG feMorphology mosaic 48,24,12,6,3,1 px, 4 glitch slices (2 f each, red/cyan fringe), red flash, landing zoom kept.
+7. Calendar: one world canvas (founder (0,0), calendar (+1.3W,0), return card (+1.3W,+1.1W)), single camera `calCam` with cubic-bezier(.65,0,.35,1): out 9 f, track right, in, hold, out, down, in; 72 f = 2.4 s from E(44.3). Old motion blur / slide removed.
+8. Echo clones: 3 offset alpha copies from `clones/NNNN.png` + `manifest.json`; workflow step runs rembg u2net_human_seg, skips cleanly on failure.
+9. 40.9-42.4: full-screen `refs/vw_31771.mp4` cut (zoom 1.0->1.06, -15%, 8 f cross-fades), caption kept.
+Workflow: vw_31771 / vw_12748 added to downloads (cta.wav was already fetched). Verified: tsc clean for src/talk60v2, safe-zone OK, placeholder stills (`scripts/talk60v2/stills.mjs`) in both ratios; real footage not seen by the agent.

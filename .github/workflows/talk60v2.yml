@@ -24,10 +24,11 @@ jobs:
       - name: Download media (URL read from the event file only; curl silent, URLs scrubbed)
         run: |
           set +x
-          mkdir -p public/talk60v2/sfx public/talk60v2/refs work
+          mkdir -p public/talk60v2/sfx public/talk60v2/refs public/talk60v2/clones work
           B="$(jq -r '.inputs.base_url' "$GITHUB_EVENT_PATH")"; B="${B%/}"
           dl() { curl -fsS --retry 3 -o "public/talk60v2/$1" "$B/$2" 2>&1 | sed 's#https\?://[^ ]*#<url>#g' >&2; test -s "public/talk60v2/$1"; }
           dl footage.mp4 footage.mp4; dl founder.jpg founder.jpg; dl logo-fansa.png logo-fansa.png; dl refs/yt_Z0hCxcGvX2E.mp4 refs/yt_Z0hCxcGvX2E.mp4
+          dl refs/vw_31771.mp4 refs/vw_31771.mp4; dl refs/vw_12748.mp4 refs/vw_12748.mp4
           node --experimental-strip-types scripts/talk60v2/plan.ts > work/plan.json 2>/dev/null
           for f in $(jq -r '.cues[].file' work/plan.json | sort -u); do
             enc="$(jq -rn --arg f "$f" '$f|@uri')"
@@ -35,6 +36,17 @@ jobs:
           done
           curl -fsS -o public/talk60v2/cta.wav "$B/cta.wav" >/dev/null 2>&1 || { rm -f public/talk60v2/cta.wav; echo "no cta.wav (CTA stays silent)"; }
           ffprobe -v error -show_entries format=duration -of csv=p=0 public/talk60v2/footage.mp4
+      - name: Echo clones (rembg alpha frames of source 39.3-40.6; skipped on any failure)
+        continue-on-error: true
+        run: |
+          set +e
+          mkdir -p work/cl_in public/talk60v2/clones
+          ffmpeg -v error -y -ss 39.3 -t 1.3 -i public/talk60v2/footage.mp4 -vf fps=30 work/cl_in/%04d.png \
+            && pip install --quiet "rembg[cpu,cli]" onnxruntime \
+            && rembg p -m u2net_human_seg work/cl_in public/talk60v2/clones \
+            && n=$(ls public/talk60v2/clones/*.png | wc -l) && [ "$n" -gt 0 ] && echo "{\"n\":$n}" > public/talk60v2/clones/manifest.json \
+            || { echo "rembg failed: clones skipped"; rm -rf public/talk60v2/clones; }
+          exit 0
       - name: Voice + music + SFX mix (rnnoise denoise, loudnorm -13 LUFS)
         run: |
           curl -fsS -o work/sh.rnnn https://raw.githubusercontent.com/GregorR/rnnoise-models/master/somnolent-hogwash-2018-09-01/sh.rnnn

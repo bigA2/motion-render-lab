@@ -28,8 +28,8 @@ const Cursor: React.FC<{x: number; y: number; press: number}> = ({x, y, press}) 
 );
 
 /** Clean month view (Apple/Google Calendar feel). f = local frame since the calendar appeared. */
-export const CalendarUI: React.FC<{local: number}> = ({local}) => {
-  const {width, height} = useVideoConfig();
+export const CalendarUI: React.FC<{local: number; w?: number; h?: number}> = ({local, w, h}) => {
+  const vc = useVideoConfig(); const width = w ?? vc.width, height = h ?? vc.height;
   const f = useCurrentFrame(); void f;
   const padX = 48, top = height > width ? 170 : 90;
   const gridTop = top + 250, cw = (width - padX * 2) / 7;
