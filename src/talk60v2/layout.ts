@@ -1,4 +1,5 @@
 // Pure geometry + timeline (no React, no remotion): shared by the composition and by scripts/talk60v2/safezone.ts (node).
+// @ts-ignore (node strip-types needs the .ts extension)
 import {E, M, TALK_SEC, WORDS} from './words.ts';
 
 export type Ratio = '1x1' | '4x5';
@@ -115,7 +116,7 @@ export const OVERLAYS: Overlay[] = [
   {name: 'NO', t0: M.repeatNO[0], t1: M.repeatNO[1] + 0.3, rect: (r) => vr(r, 0.1, 0.625, 0.9, 0.875)},
   {name: 'bar-hook2', t0: M.hook2[0], t1: M.hook2[1] + 0.4, rect: (r) => vr(r, 0.05, 0.61, 0.95, 0.75)},
   {name: 'capsule-manual', t0: T.manual[0], t1: T.manual[1] + 0.4, rect: (r) => vr(r, 0.03, 0.53, 0.31, 0.60)},
-  {name: 'gear', t0: T.manual[0], t1: T.manual[1] + 0.4, rect: (r) => vr(r, 0.72, 0.50, 0.95, 0.72)},
+  {name: 'gear', t0: T.manual[0], t1: T.manual[1] + 0.4, rect: (r) => vr(r, 0.72, 0.42, 0.95, 0.64)},
   {name: 'caption-manual', t0: T.manual[0], t1: T.manual[1] + 0.3, rect: (r) => vr(r, 0.05, CHEST.captionY[0], 0.95, CHEST.captionY[1])},
   {name: 'caption', t0: 0, t1: TALK_SEC, rect: (r) => vr(r, 0.05, CHEST.captionY[0], 0.95, CHEST.captionY[1]), skip: (t) => HIDE.some(([a, b]) => t >= a && t <= b)},
   {name: 'automate', t0: M.automate, t1: TALK_SEC, rect: (r) => vr(r, 0.1, 0.60, 0.9, 0.88)},

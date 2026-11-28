@@ -33,3 +33,16 @@ voice cut to the same segments (12 ms fades) -> arnndn (rnnoise-models sh.rnnn) 
 
 ## Verified here (placeholder media, not committed)
 `remotion render` of both comps (frames 0-120) OK; stills of moments 1-9 checked visually in both ratios; `mux.sh` ran end to end (47.4 s mix). The full workflow was NOT run (no tunnel URL here). Not done: openmotion / rea-video clones (not needed for the code), real-footage face position (camera origin guessed at 50%/38%, constant `transformOrigin` in `Talk60v2.tsx`), 4:5 layout uses the square footage letterboxed in a 28 px framed box.
+
+## v3 (founder feedback pass)
+- **Safe zone**: `src/talk60v2/layout.ts` holds the geometry (face box x33-67 / y8-52, neck y50-58, camera origin 50/38, frame transforms) plus `safeZone()` and an overlay registry. `node --experimental-strip-types scripts/talk60v2/safezone.ts` checks every overlay against the face box for each frame, in both ratios, and exits 1 on a hit. It passes. All overlays sit at chest (captions y 60-76%, baseline 66-74%); in 4:5 they map into the framed video area.
+- **FansaChat**: frame zooms to 0.72 and shifts down; logo + wordmark sit above the frame.
+- **Lower third**: appears on "I'm" and leaves after "founder," (14 f in, 12 f out). White line, text starts 16 px right of it. Name 46 px, role 'Solo founder · FansaChat' 28 px. Sits at y 60-68%, the bar at y 74%+. The duplicate 'SOLO FOUNDER' caption is removed.
+- **Glass bars**: blue gradient, blur 10, 1 px border, glow. Sweep in 14 f at the word, hold to the last word + 0.25 s, out 12 f.
+- **Capsules**: Monday / Friday / Manual task gradients (`CAP` in `fx/Calendar.tsx`). Monday and Friday appear as the calendar legend; Manual task sits at the chest side.
+- **Calendar** (`fx/Calendar.tsx`): the frame slides left with horizontal motion blur, a December 2026 month view comes in, a cursor taps Mon 7 then Fri 11 and the recurring chips 'Weekly report' / 'Invoice run' appear. After about 1.1 s the frame comes back from below at 0.72, then zooms to full.
+- **Manual task**: caption 'every day · manual task', lucide gear + wrench (`fx/Gear.tsx`) in a spring orbit, and two quiet click cues (the typing sample).
+- **Captions**: white, 2 px dark stroke (paint-order) + glow, accent words in glass-blue gradient text, 58 px, opacity 1 while active.
+- **CTA**: 5 s card with the new headline, sub, glass pill button, 'Link in bio'. `cta.wav` slot kept. Total 48.4 s.
+- Kept: hook punch-in, how-it-works zoom with TV dust, music, SFX, audio chain.
+- **Verified** with placeholder media (a drawn face box): stills at hook, lower third, bar, hook repeat, calendar (3 phases), manual, automate, CTA in both ratios; `tsc` clean for `src/talk60v2`; safe-zone script OK. The full render and mux were not run. The calendar timing is judged from stills only.

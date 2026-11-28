@@ -34,7 +34,7 @@ const sec = (f: number) => f / 30;
 const reveal = (f: number, startF: number, len = 6) => {
   const p = prog(f, startF, startF + len, easeOut);
   // opacity stays 1 while active: the pop is carried by rise + blur only
-  return {opacity: 1, transform: `translateY(${(1 - p) * 14}px) scale(${0.94 + 0.06 * p})`, filter: `blur(${(1 - p) * 5}px)`};
+  return {opacity: f < startF ? 0 : 1, transform: `translateY(${(1 - p) * 14}px) scale(${0.94 + 0.06 * p})`, filter: `blur(${(1 - p) * 5}px)`};
 };
 const STROKE = '#140d08';
 const GLASS_TXT = 'linear-gradient(90deg, #7fb6ff, #b79bff)';
@@ -206,7 +206,7 @@ const ManualTask: React.FC = () => {
       <div style={{position: 'absolute', left: width * 0.04, top: bt + width * 0.535, opacity: p, transform: `translateY(${(1 - p) * 14}px) scale(${0.92 + 0.08 * p})`}}>
         <Capsule text="Manual task" grad={CAP.manual} glow="rgba(0,201,167,.45)" scale={s} />
       </div>
-      <div style={{position: 'absolute', left: width * 0.73, top: bt + width * 0.50}}><GearOrbit start={a} size={width * 0.2} /></div>
+      <div style={{position: 'absolute', left: width * 0.73, top: bt + width * 0.42}}><GearOrbit start={a} size={width * 0.2} /></div>
     </div>
   );
 };

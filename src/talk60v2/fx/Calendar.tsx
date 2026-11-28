@@ -32,7 +32,7 @@ export const CalendarUI: React.FC<{local: number}> = ({local}) => {
   const {width, height} = useVideoConfig();
   const f = useCurrentFrame(); void f;
   const padX = 48, top = height > width ? 170 : 90;
-  const gridTop = top + 190, cw = (width - padX * 2) / 7;
+  const gridTop = top + 250, cw = (width - padX * 2) / 7;
   const rows = 5, gh = Math.min(height - gridTop - (height > width ? 190 : 70), rows * 150), ch = gh / rows;
   const cellXY = (idx: number) => ({x: padX + (idx % 7) * cw, y: gridTop + Math.floor(idx / 7) * ch});
   const monIdx = CELLS.findIndex((c) => c.cur && c.d === 7), friIdx = CELLS.findIndex((c) => c.cur && c.d === 11);
@@ -53,7 +53,7 @@ export const CalendarUI: React.FC<{local: number}> = ({local}) => {
         <div style={{fontSize: 72, fontWeight: 800, letterSpacing: '-0.02em'}}>December <span style={{color: '#8a90a6', fontWeight: 600}}>2026</span></div>
         <div style={{display: 'flex', gap: 14}}>{['‹', '›'].map((c) => <div key={c} style={{width: 64, height: 64, borderRadius: 18, background: '#fff', boxShadow: '0 2px 10px rgba(30,40,80,.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 40, color: '#4a5068'}}>{c}</div>)}</div>
       </div>
-      <div style={{position: 'absolute', left: padX, right: padX, top: top + 110, display: 'flex', gap: 14, opacity: prog(local, 6, 16)}}>
+      <div style={{position: 'absolute', left: padX, right: padX, top: top + 100, display: 'flex', gap: 14, opacity: prog(local, 6, 16)}}>
         <Capsule text="Monday" grad={CAP.monday} glow="rgba(100,110,255,.45)" scale={0.9} /><Capsule text="Friday" grad={CAP.friday} glow="rgba(255,120,130,.45)" scale={0.9} />
       </div>
       <div style={{position: 'absolute', left: padX, top: gridTop - 44, width: width - padX * 2, display: 'flex'}}>
