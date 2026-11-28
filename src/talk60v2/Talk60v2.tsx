@@ -1,7 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {AbsoluteFill, Audio, Easing, Img, Loop, OffthreadVideo, Sequence, continueRender, delayRender, interpolate, random, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {loadFont as loadMont} from '@remotion/google-fonts/Montserrat';
-import {GROUPS, HOOK2_HOLD, groupAt, inSpec, isFunc, spec} from './schedule';
+import {GROUPS, HOOK2_HOLD, HOW_END, groupAt, inSpec, isFunc, spec} from './schedule';
 import {BRAND, CTA_SEC, CUES, E, M, MUSIC, PHRASES, SEGS, TALK_SEC, W, WORDS, isKey, wordAt} from './words';
 import {easeOut, prog} from './fx/util';
 import {CAL, CHEST, HIDE, LT_IN_F, LT_OUT_F, T, boxTop, brandLockupRect, calCam, calEnd, calK, frameXf, howT, brandT, Ratio} from './layout';
@@ -60,20 +60,24 @@ const CapWord: React.FC<{w: string; key2?: boolean; filler?: boolean; f: number;
     </span>
   );
 };
-const Captions: React.FC<{y: number}> = ({y}) => {
+/** ONE plate+row for every body caption: plate hugs the text (fixed 10/22 padding), the whole group enters together (8 f, from 4 f before the first word) */
+const CapRow: React.FC<{items: {w: string; key?: boolean; filler?: boolean}[]; startF: number; y: number}> = ({items, startF, y}) => {
   const f = useCurrentFrame(); const {width, height} = useVideoConfig();
   const r = width === 1080 && height === 1350 ? '4x5' : '1x1';
-  const g = groupAt(f); if (!g) return null;
-  const fs = 68 * width / 1080;
-  const k = width / 1080, p0 = prog(f, E(g.words[0].s) * 30 - 4, E(g.words[0].s) * 30 + 4, cubicOut);
+  const fs = 68 * width / 1080, k = width / 1080, p0 = prog(f, startF - 4, startF + 4, cubicOut);
   return (
     <div style={{position: 'absolute', left: '5%', right: '5%', top: boxTop(r) + width * y, transform: 'translateY(-50%)', display: 'flex', justifyContent: 'center'}}>
-      <div style={{position: 'relative', display: 'flex', flexWrap: 'nowrap', alignItems: 'center', gap: `0 ${fs * 0.26}px`, padding: `${10 * k}px ${22 * k}px`}}>
+      <div style={{position: 'relative', display: 'flex', flexWrap: 'nowrap', alignItems: 'center', width: 'fit-content', gap: `0 ${fs * 0.26}px`, padding: `${10 * k}px ${22 * k}px`}}>
         <div style={{position: 'absolute', inset: 0, borderRadius: 18 * k, background: 'rgba(10,12,20,0.38)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', opacity: p0, transform: `translateY(${(1 - p0) * 40}px)`}} />
-        {g.words.map((w, i) => <CapWord key={i} w={w.t.replace(/[.,?]$/, '')} key2={isKey(w.t)} filler={!isKey(w.t) && isFunc(w.t)} f={f} startF={E(w.s) * 30} fs={fs} />)}
+        {items.map((it, i) => <CapWord key={i} w={it.w} key2={it.key} filler={it.filler} f={f} startF={startF} fs={fs} />)}
       </div>
     </div>
   );
+};
+const Captions: React.FC<{y: number}> = ({y}) => {
+  const f = useCurrentFrame();
+  const g = groupAt(f); if (!g) return null;
+  return <CapRow y={y} startF={E(g.words[0].s) * 30} items={g.words.map((w) => ({w: w.t.replace(/[.,?]$/, ''), key: isKey(w.t), filler: !isKey(w.t) && isFunc(w.t)}))} />;
 };
 
 /** big phrase with blue GLASS bars behind words: sweep in 14 f at the word, hold until phrase end + .25 s, out 12 f */
@@ -128,7 +132,7 @@ const Hook: React.FC = () => {
 const HookLine: React.FC<{words: W[]; holdEndSec: number}> = ({words, holdEndSec}) => {
   const f = useCurrentFrame(); const {width, height} = useVideoConfig();
   const r = width === 1080 && height === 1350 ? '4x5' : '1x1'; const s = width / 1080;
-  const endF = holdEndSec * 30, outP = prog(f, endF, endF + 12, Easing.inOut(Easing.cubic));
+  const endF = holdEndSec * 30, outP = prog(f, endF, endF + 6, Easing.inOut(Easing.cubic));
   if (!inSpec('hook2', f)) return null;
   const fs = 52 * s;
   return (
@@ -178,7 +182,7 @@ const LowerThird: React.FC = () => {
 const Brand: React.FC = () => {
   const f = useCurrentFrame(); const {width, height} = useVideoConfig();
   const r: Ratio = width === 1080 && height === 1350 ? '4x5' : '1x1';
-  const a = M.brand[0] * 30 + 10, e = M.brand[1] * 30;
+  const a = M.brand[0] * 30 + 10, e = M.brand[1] * 30 - 4;
   const p = prog(f, a, a + 12), q = prog(f, a + 5, a + 17), out = 1 - prog(f, e - 6, e);
   if (!inSpec('brand', f)) return null;
   const L = brandLockupRect(r), sz = 104 * width / 1080;
@@ -193,16 +197,16 @@ const Brand: React.FC = () => {
 /* ---------- moment 5: "If not," + HOW IS IT POSSIBLE? (founder's words, word-synced) ---------- */
 const HowTitle: React.FC = () => {
   const f = useCurrentFrame(); const {width, height} = useVideoConfig();
-  const e = M.howBack * 30;
+  const e = HOW_END;
   if (!inSpec('how', f)) return null;
-  const out = 1 - prog(f, e - 6, e);
+  const out = 1 - prog(f, e - 4, e);
   const y = (height - width * 0.68) / 4;
   const fs = width * 0.056;
   const wd = [{t: 'HOW', s: 24.3}, {t: 'IS', s: 24.6}, {t: 'IT', s: 24.8}, {t: 'POSSIBLE?', s: 24.9}]; // reading order, source seconds of the founder's words
-  const rv = (sx: number) => { const p = prog(f, E(sx) * 30, E(sx) * 30 + 9); return {opacity: p, transform: `translateY(${(1 - p) * 14}px)`, filter: `blur(${(1 - p) * 8}px)`}; };
+  const rv = (sx: number) => { const p = prog(f, E(sx) * 30 - 2, E(sx) * 30 + 6); return {opacity: p, transform: `translateY(${(1 - p) * 14}px)`, filter: `blur(${(1 - p) * 8}px)`}; };
   return (
     <div style={{position: 'absolute', left: 0, right: 0, top: Math.max(y, fs * 0.8), transform: 'translateY(-50%)', textAlign: 'center', opacity: out, display: 'flex', justifyContent: 'center', alignItems: 'baseline', whiteSpace: 'nowrap', columnGap: fs * 0.26}}>
-      <span style={{...rv(22.8), fontFamily: SANS, fontWeight: 700, fontSize: fs, color: '#0d1330', textShadow: '0 2px 18px rgba(70,110,255,.28)', marginRight: fs * 0.1}}>If not,</span>
+      <span style={{...rv(22.6), fontFamily: SANS, fontWeight: 700, fontSize: fs, color: '#0d1330', textShadow: '0 2px 18px rgba(70,110,255,.28)', marginRight: fs * 0.1}}>And if not,</span>
       {wd.map((w, i) => <span key={i} style={{...rv(w.s), fontFamily: SANS, fontWeight: 800, fontSize: fs, backgroundImage: GLASS_TXT, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', WebkitTextFillColor: 'transparent'}}>{w.t}</span>)}
     </div>
   );
@@ -212,7 +216,7 @@ const HowTitle: React.FC = () => {
 const BigNo: React.FC = () => {
   const f = useCurrentFrame(); const {width, height} = useVideoConfig();
   const r = width === 1080 && height === 1350 ? '4x5' : '1x1';
-  const a = M.repeatNO[0] * 30 + 4, e = M.repeatNO[1] * 30 + 8;
+  const a = spec('no').a, e = M.repeatNO[1] * 30 + 8;
   if (!inSpec('no', f)) return null;
   const p = prog(f, a, a + 6, easeOut), out = 1 - prog(f, e - 6, e);
   return (
@@ -224,15 +228,13 @@ const BigNo: React.FC = () => {
 const ManualTask: React.FC = () => {
   const f = useCurrentFrame(); const {width, height} = useVideoConfig();
   const r = width === 1080 && height === 1350 ? '4x5' : '1x1';
-  const a = Math.round(T.manual[0] * 30), e = Math.round(T.manual[1] * 30) + 8;
+  const a = spec('manual').a + 4, e = Math.round(T.manual[1] * 30);
   if (!inSpec('manual', f)) return null;
   const p = prog(f, a, a + 8, easeOut), out = 1 - prog(f, e, e + 8);
   const fs = 58 * width / 1080, s = width / 1080, bt = boxTop(r);
   return (
     <div style={{position: 'absolute', inset: 0, opacity: out}}>
-      <div style={{position: 'absolute', left: '5%', right: '5%', top: bt + width * 0.68, transform: `translateY(-50%) translateY(${(1 - p) * 14}px)`, textAlign: 'center', display: 'flex', justifyContent: 'center', alignItems: 'baseline', gap: fs * 0.28}}>
-        <Word w="every day" fs={fs} /><span style={{fontFamily: SANS, fontSize: fs, color: '#fff', WebkitTextStroke: `${SW} ${STROKE}`, paintOrder: 'stroke fill'}}>·</span><Word w="manual task" fs={fs} forceKey />
-      </div>
+      <CapRow y={0.68} startF={a} items={[{w: 'manual task', key: true}]} />
       <div style={{position: 'absolute', left: width * 0.73, top: bt + width * 0.42}}><GearOrbit start={a} size={width * 0.2} /></div>
     </div>
   );

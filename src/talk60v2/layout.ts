@@ -130,7 +130,7 @@ const brandTop = (r: Ratio) => {
 export const HIDE: [number, number][] = [
   [M.hook[0] - 0.05, M.hook[1] + 0.2], [T.ltIn - 0.05, T.ltOut + 0.45], [M.brand[0] - 0.05, M.brand[1] + 0.5],
   [M.how[0] - 0.05, M.howBack + 0.1], [M.repeatNO[0] - 0.05, M.repeatNO[1] + 0.3], [M.hook2[0] - 0.05, M.hook2[1] + 0.1],
-  [CAL.c0 / 30 - 0.05, calEnd / 30 + 0.05], [T.manual[0] - 0.05, T.manual[1] + 0.35], [M.automate - 0.05, 999],
+  [E(47.1) - 0.2, T.manual[1] + 0.35], [M.automate - 0.05, 999],
 ];
 export const LOCKUP_H = 150;
 export const brandLockupRect = (r: Ratio): Rect => { const top = brandTop(r); const cy = top / 2; return {x0: 270, y0: cy - LOCKUP_H / 2, x1: 810, y1: cy + LOCKUP_H / 2}; };
