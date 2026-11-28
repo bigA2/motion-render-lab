@@ -26,7 +26,7 @@ jobs:
           set +x
           mkdir -p public/talk60v2/sfx public/talk60v2/refs public/talk60v2/matte work
           B="$(jq -r '.inputs.base_url' "$GITHUB_EVENT_PATH")"; B="${B%/}"
-          dl() { curl -fsS --retry 3 -o "public/talk60v2/$1" "$B/$2" 2>&1 | sed 's#https\?://[^ ]*#<url>#g' >&2; test -s "public/talk60v2/$1"; }
+          dl() { for t in 1 2 3 4 5 6; do curl -fsS --retry 3 --retry-all-errors -C - -o "public/talk60v2/$1" "$B/$2" 2>&1 | sed -E 's#https?://[^ ]*#<url>#g; s#[A-Za-z0-9.-]+[.]trycloudflare[.]com#<host>#g' >&2; [ "${PIPESTATUS[0]}" = 0 ] && break; sleep 5; done; test -s "public/talk60v2/$1"; }
           dl footage.mp4 footage.mp4; dl founder.jpg founder.jpg; dl logo-fansa.png logo-fansa.png; dl refs/yt_Z0hCxcGvX2E.mp4 refs/yt_Z0hCxcGvX2E.mp4
           dl refs/vw_31771.mp4 refs/vw_31771.mp4; dl refs/vw_12748.mp4 refs/vw_12748.mp4; dl refs/vr_19583.mp4 refs/vr_19583.mp4
           node --experimental-strip-types scripts/talk60v2/plan.ts > work/plan.json 2>/dev/null
