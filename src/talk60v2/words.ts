@@ -14,7 +14,7 @@ export const MAX_GAP = 0.45; // pauses longer than this are cut
 export const PAD = 0.12;
 export const SRC_FPS = 30;
 export const FOOTAGE_SEC = 51;
-export const CTA_SEC = 4;
+export const CTA_SEC = 5;
 
 export type Seg = {s: number; e: number; at: number}; // source start/end, edit start
 /** kept source spans: words joined unless gap > MAX_GAP; each span padded by PAD both sides */
@@ -113,3 +113,7 @@ export const CUES: Cue[] = [
 ];
 export const MUSIC = {file: '02_calm-minimal_once-more-with-you_loyalty-freak-music.mp3', dbUnderVoice: -22};
 export const BRAND = {cyan: '#5fd4ff', violet: '#a78bfa'};
+// gear/wrench taps (manual task): quiet mechanical click, reuses the typing sample, very short
+CUES.push({file: SFX.typing, at: E(46.8) + 14 / 30, vol: 0.1, dur: 0.35}, {file: SFX.typing, at: E(46.8) + 30 / 30, vol: 0.1, dur: 0.35});
+// calendar frame transition: whoosh out / zoom-back whoosh
+CUES.push({file: SFX.whoosh, at: E(44.6) - 0.05, vol: 0.45}, {file: SFX.zoomBack, at: E(44.6) + (8 + 34) / 30, vol: 0.45});

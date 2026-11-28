@@ -8,3 +8,5 @@ export * from './LogoReveal';
 export * from './PhraseCaption';
 export * from './CTAEnd';
 export * from './postfx';
+export * from './Calendar';
+export * from './Gear';
