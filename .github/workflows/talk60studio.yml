@@ -1,0 +1,67 @@
+# Live Remotion Studio on a runner for the founder. Media via private tunnel; studio behind a random-token proxy; link sent back privately. Nothing stored on GitHub.
+name: talk60-studio
+on:
+  workflow_dispatch:
+    inputs:
+      base_url: { description: "Private tunnel base URL (serves footage.mp4, founder.jpg, logo-fansa.png, refs/, sfx/, accepts PUT out/)", required: true }
+permissions: { contents: read }
+jobs:
+  studio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Mask input URL (before anything else can print it)
+        run: |
+          u="$(jq -r '.inputs.base_url // empty' "$GITHUB_EVENT_PATH")"
+          [ -n "$u" ] && echo "::add-mask::$u"
+          exit 0
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg jq
+      - run: npm ci --no-audit --no-fund
+      - name: Download media (URL read from the event file only; curl silent, URLs scrubbed)
+        run: |
+          set +x
+          mkdir -p public/talk60v2/sfx public/talk60v2/refs public/talk60v2/matte work
+          B="$(jq -r '.inputs.base_url' "$GITHUB_EVENT_PATH")"; B="${B%/}"
+          dl() { curl -fsS --retry 3 -o "public/talk60v2/$1" "$B/$2" 2>&1 | sed 's#https\?://[^ ]*#<url>#g' >&2; test -s "public/talk60v2/$1"; }
+          dl footage.mp4 footage.mp4; dl founder.jpg founder.jpg; dl logo-fansa.png logo-fansa.png; dl refs/yt_Z0hCxcGvX2E.mp4 refs/yt_Z0hCxcGvX2E.mp4
+          dl refs/vw_31771.mp4 refs/vw_31771.mp4; dl refs/vw_12748.mp4 refs/vw_12748.mp4; dl refs/vr_19583.mp4 refs/vr_19583.mp4
+          node --experimental-strip-types scripts/talk60v2/plan.ts > work/plan.json 2>/dev/null
+          for f in $(jq -r '.cues[].file' work/plan.json | sort -u); do
+            enc="$(jq -rn --arg f "$f" '$f|@uri')"
+            curl -fsS --retry 2 -o "public/talk60v2/sfx/$f" "$B/sfx/$enc" >/dev/null 2>&1 || { echo "sfx not found: $f (mux uses a fallback)"; rm -f "public/talk60v2/sfx/$f"; }
+          done
+          curl -fsS -o public/talk60v2/cta.wav "$B/cta.wav" >/dev/null 2>&1 || { rm -f public/talk60v2/cta.wav; echo "no cta.wav (CTA stays silent)"; }
+          ffprobe -v error -show_entries format=duration -of csv=p=0 public/talk60v2/footage.mp4
+      - name: Virtual-room matte (rembg isnet-general-use person+chair, source 39.3-42.4 @30fps; skipped on any failure)
+        continue-on-error: true
+      - name: Start studio behind token proxy + quick tunnel, send link back privately
+        run: |
+          set +x
+          B="$(jq -r '.inputs.base_url' "$GITHUB_EVENT_PATH")"; B="${B%/}"
+          K="$(openssl rand -hex 24)"; echo "::add-mask::$K"
+          npm i --no-save --no-audit --no-fund http-proxy@1.18.1 >/dev/null 2>&1
+          (npx remotion studio src/talk60v2/index.ts --port 3000 --no-open --props='{"preview":false}' > studio.log 2>&1 &)
+          cat > proxy.cjs <<'JS'
+          const http=require('http'),hp=require('http-proxy'),K=process.env.K;
+          const p=hp.createProxyServer({target:'http://127.0.0.1:3000',ws:true});p.on('error',(e,q,r)=>{try{r.end()}catch{}});
+          const ok=q=>(q.headers.cookie||'').split(/;\s*/).includes('sk='+K);
+          http.createServer((q,r)=>{const u=new URL(q.url,'http://x');
+            if(u.searchParams.get('k')===K){r.writeHead(302,{'Set-Cookie':'sk='+K+'; HttpOnly; Secure; SameSite=Strict; Path=/','Location':'/'});return r.end();}
+            if(!ok(q)){r.writeHead(404);return r.end();} p.web(q,r);})
+          .on('upgrade',(q,s,h)=>ok(q)?p.ws(q,s,h):s.destroy()).listen(8080);
+          JS
+          (K="$K" node proxy.cjs > proxy.log 2>&1 &)
+          curl -fsSL -o cf https://github.com/cloudflare/cloudflared/releases/download/2025.8.1/cloudflared-linux-amd64 && chmod +x cf
+          (./cf tunnel --no-autoupdate --url http://127.0.0.1:8080 > cf.log 2>&1 &)
+          for i in $(seq 1 60); do U="$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' cf.log | head -1)"; [ -n "$U" ] && break; sleep 2; done
+          echo "::add-mask::$U"
+          for i in $(seq 1 90); do curl -fs -o /dev/null http://127.0.0.1:3000 && break; sleep 2; done
+          printf '%s/?k=%s\n' "$U" "$K" > link.txt
+          curl -fsS -T link.txt "$B/out/studio_link.txt" >/dev/null 2>&1 && echo "link sent"
+      - name: Follow the editor's pushes for 100 min (studio hot-reloads)
+        run: |
+          BR="${GITHUB_REF_NAME}"
+          for i in $(seq 1 200); do git fetch -q origin "$BR" && git reset -q --hard FETCH_HEAD && echo "$(date +%T) $(git log -1 --format=%h)"; sleep 30; done
