@@ -14,7 +14,7 @@ export const MAX_GAP = 0.45; // pauses longer than this are cut
 export const PAD = 0.12;
 export const SRC_FPS = 30;
 export const FOOTAGE_SEC = 51;
-export const CTA_SEC = 5;
+export const CTA_SEC = 3; // founder loop line cta.wav = 2.85 s
 
 export type Seg = {s: number; e: number; at: number}; // source start/end, edit start
 /** kept source spans: words joined unless gap > MAX_GAP; each span padded by PAD both sides */

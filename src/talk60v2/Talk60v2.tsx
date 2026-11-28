@@ -157,7 +157,7 @@ const Brand: React.FC = () => {
   return (
     <div style={{position: 'absolute', left: L.x0, width: L.x1 - L.x0, top: L.y0, height: L.y1 - L.y0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 22 * width / 1080, opacity: out}}>
       <Img src={staticFile(D + 'logo-fansa.png')} style={{width: sz, height: sz, objectFit: 'contain', opacity: p, transform: `scale(${0.9 + 0.1 * p})`, filter: `blur(${(1 - p) * 16}px) drop-shadow(0 0 18px ${BRAND.cyan}66)`}} />
-      <div style={{fontFamily: SANS, fontWeight: 800, fontSize: 82 * width / 1080, color: '#fff', textShadow: GLOW, opacity: q, transform: `scale(${0.9 + 0.1 * q})`, filter: `blur(${(1 - q) * 16}px)`}}>FansaChat</div>
+      <div style={{fontFamily: SANS, fontWeight: 800, fontSize: 82 * width / 1080, color: '#0d1330', textShadow: '0 2px 18px rgba(70,110,255,.28)', opacity: q, transform: `scale(${0.9 + 0.1 * q})`, filter: `blur(${(1 - q) * 16}px)`}}>FansaChat</div>
     </div>
   );
 };
@@ -172,8 +172,8 @@ const HowTitle: React.FC = () => {
   const fs = width * 0.085;
   return (
     <div style={{position: 'absolute', left: 0, right: 0, top: Math.max(y, fs * 0.8), transform: 'translateY(-50%)', textAlign: 'center', opacity: p * out, filter: `blur(${(1 - p) * 10}px)`, display: 'flex', justifyContent: 'center', alignItems: 'baseline', gap: fs * 0.25}}>
-      <span style={{fontFamily: SERIF, fontStyle: 'italic', fontSize: fs * 1.25, color: '#fff', textShadow: `${GLOW}, 0 0 40px ${BRAND.violet}aa`}}>How it</span>
-      <span style={{fontFamily: SANS, fontWeight: 800, fontSize: fs, color: '#fff', textShadow: `0 0 20px ${BRAND.cyan}aa, 0 0 50px ${BRAND.cyan}66`}}>WORKS</span>
+      <span style={{fontFamily: SERIF, fontStyle: 'italic', fontSize: fs * 1.25, color: '#0d1330', textShadow: '0 2px 18px rgba(70,110,255,.28)'}}>How it</span>
+      <span style={{fontFamily: SANS, fontWeight: 800, fontSize: fs, backgroundImage: GLASS_TXT, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', WebkitTextFillColor: 'transparent'}}>WORKS</span>
     </div>
   );
 };
@@ -241,10 +241,13 @@ const StripeBg: React.FC<{tv?: number}> = ({tv = 0}) => (
   <AbsoluteFill>
     <AbsoluteFill style={{background: 'repeating-linear-gradient(90deg, #17171d 0px, #17171d 54px, #0c0c10 54px, #0c0c10 108px)'}} />
     <AbsoluteFill style={{background: 'radial-gradient(ellipse at 50% 45%, rgba(95,212,255,.08), rgba(0,0,0,.0) 55%)'}} />
-    {tv > 0.01 && <AbsoluteFill style={{opacity: 0.5 * tv, mixBlendMode: 'screen'}}>
-      <Loop durationInFrames={300}><OffthreadVideo src={staticFile(D + 'refs/yt_Z0hCxcGvX2E.mp4')} muted style={{width: '100%', height: '100%', objectFit: 'cover'}} /></Loop>
+    {tv > 0.01 && <AbsoluteFill style={{opacity: Math.min(1, tv)}}>
+      <AbsoluteFill style={{background: '#f3f2ee'}} />
+      <AbsoluteFill style={{mixBlendMode: 'multiply'}}>
+        <Loop durationInFrames={300}><OffthreadVideo src={staticFile(D + 'refs/yt_Z0hCxcGvX2E.mp4')} muted style={{width: '100%', height: '100%', objectFit: 'cover', filter: 'invert(1) contrast(1.15)'}} /></Loop>
+      </AbsoluteFill>
     </AbsoluteFill>}
-    <AbsoluteFill style={{background: 'radial-gradient(ellipse at center, transparent 42%, rgba(0,0,0,.7) 100%)'}} />
+    <AbsoluteFill style={{background: `radial-gradient(ellipse at center, transparent 42%, rgba(0,0,0,${(0.7 * (1 - 0.75 * Math.min(1, tv))).toFixed(2)}) 100%)`}} />
   </AbsoluteFill>
 );
 
@@ -260,33 +263,22 @@ const CtaVoice: React.FC<{src?: string}> = ({src}) => {
 };
 
 const Cta: React.FC<{props: Props}> = ({props}) => {
+  // loop ending: founder line "That's part one. Stick around, 'cause I mean it -" flows into the opening "AI is not going to replace us."
   const f = useCurrentFrame(); const {width, height} = useVideoConfig();
   const s = width / 1080;
-  const lg = prog(f, 0, 14), h1 = prog(f, 6, 22), h2 = prog(f, 16, 32), sub = prog(f, 30, 46), btn = prog(f, 44, 60), small = prog(f, 62, 76);
-  const pulse = 1 + 0.012 * Math.sin(f / 6);
-  const rise = (p: number): React.CSSProperties => ({opacity: p, transform: `translateY(${(1 - p) * 22}px)`, filter: `blur(${(1 - p) * 8}px)`});
-  const hs = 84 * s;
+  const p1 = prog(f, 0, 12), chip = prog(f, 28, 42), out = 1 - prog(f, CTA_SEC * 30 - 8, CTA_SEC * 30);
+  const rise = (p: number): React.CSSProperties => ({opacity: p * out, transform: `translateY(${(1 - p) * 22}px)`, filter: `blur(${(1 - p) * 8}px)`});
   return (
     <AbsoluteFill>
-      <StripeBg tv={0.6} />
-      <div style={{position: 'absolute', left: 0, right: 0, top: height * 0.09, display: 'flex', justifyContent: 'center', opacity: lg, transform: `scale(${0.9 + 0.1 * lg})`}}>
-        <Img src={staticFile(D + 'logo-fansa.png')} style={{width: 150 * s, height: 150 * s, objectFit: 'contain', filter: `drop-shadow(0 0 22px ${BRAND.cyan}77)`}} />
+      <StripeBg tv={1} />
+      <div style={{position: 'absolute', left: 0, right: 0, top: height * 0.40, transform: 'translateY(-50%)', textAlign: 'center', lineHeight: 1.05}}>
+        <div style={{...rise(p1), fontFamily: SERIF, fontStyle: 'italic', fontSize: 120 * s, color: '#0d1330', textShadow: '0 2px 18px rgba(70,110,255,.28)'}}>Part</div>
+        <div style={{...rise(p1), fontFamily: SANS, fontWeight: 800, fontSize: 200 * s, backgroundImage: GLASS_TXT, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', WebkitTextFillColor: 'transparent'}}>ONE</div>
       </div>
-      <div style={{position: 'absolute', left: '7%', right: '7%', top: height * 0.40, transform: 'translateY(-50%)', textAlign: 'center', lineHeight: 1.08}}>
-        <div style={{...rise(h1), fontFamily: SERIF, fontStyle: 'italic', fontSize: hs * 1.15, color: '#fff', textShadow: `${GLOW}, 0 0 50px ${BRAND.violet}88`}}>Stop doing the</div>
-        <div style={{...rise(h2), fontFamily: SANS, fontWeight: 800, fontSize: hs, textTransform: 'uppercase', backgroundImage: GLASS_TXT, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', WebkitTextFillColor: 'transparent', filter: `drop-shadow(0 0 16px rgba(110,150,255,.5)) ${rise(h2).filter}`}}>same tasks</div>
-        <div style={{...rise(h2), fontFamily: SERIF, fontStyle: 'italic', fontSize: hs * 1.15, color: '#fff', textShadow: `${GLOW}, 0 0 50px ${BRAND.violet}88`}}>every day.</div>
+      <div style={{position: 'absolute', left: 0, right: 0, top: height * 0.66, display: 'flex', justifyContent: 'center', ...rise(chip)}}>
+        <div style={{display: 'inline-flex', alignItems: 'center', gap: 14 * s, padding: `${20 * s}px ${38 * s}px`, borderRadius: 999, background: 'linear-gradient(90deg, rgba(56,140,255,.9), rgba(120,90,255,.85))', border: '1.5px solid rgba(255,255,255,.55)', boxShadow: '0 10px 30px rgba(60,80,200,.35), inset 0 1px 0 rgba(255,255,255,.5)', fontFamily: SANS, fontWeight: 800, fontSize: 38 * s, color: '#fff', whiteSpace: 'nowrap'}}>Follow for Part 2</div>
       </div>
-      <div style={{position: 'absolute', left: 0, right: 0, top: height * 0.60, textAlign: 'center', ...rise(sub), fontFamily: SANS, fontWeight: 600, fontSize: 38 * s, color: '#d6e4ff', letterSpacing: '0.01em'}}>Let AI handle the busywork.</div>
-      <div style={{position: 'absolute', left: 0, right: 0, top: height * 0.70, display: 'flex', justifyContent: 'center', opacity: btn, transform: `translateY(${(1 - btn) * 20}px) scale(${(0.94 + 0.06 * btn) * pulse})`}}>
-        <div style={{display: 'inline-flex', alignItems: 'center', gap: 18 * s, padding: `${24 * s}px ${44 * s}px`, borderRadius: 999, background: 'linear-gradient(90deg, rgba(56,140,255,.65), rgba(120,90,255,.6))', backdropFilter: 'blur(10px)', border: '1.5px solid rgba(255,255,255,.4)', boxShadow: '0 0 40px rgba(80,130,255,.55), 0 10px 30px rgba(20,30,100,.5), inset 0 1px 0 rgba(255,255,255,.5)', fontFamily: SANS, fontWeight: 800, fontSize: 40 * s, color: '#fff', whiteSpace: 'nowrap'}}>
-          Join the waitlist
-          <svg width={40 * s} height={40 * s} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-          <span style={{fontFamily: SERIF, fontStyle: 'italic', fontWeight: 400, fontSize: 46 * s}}>fansachat.com</span>
-        </div>
-      </div>
-      <div style={{position: 'absolute', left: 0, right: 0, top: height * 0.80, textAlign: 'center', opacity: small * 0.85, fontFamily: SANS, fontWeight: 600, fontSize: 26 * s, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#cfd8ff'}}>Link in bio</div>
-      <CtaVoice src={props.ctaVoice ?? D + 'cta.wav'} />
+      <div style={{position: 'absolute', left: 0, right: 0, top: height * 0.80, textAlign: 'center', opacity: chip * out * 0.8, fontFamily: SERIF, fontStyle: 'italic', fontSize: 32 * s, color: '#2a3460'}}>fansachat.com</div>
     </AbsoluteFill>
   );
 };
