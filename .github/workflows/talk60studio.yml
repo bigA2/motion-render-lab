@@ -37,6 +37,15 @@ jobs:
           ffprobe -v error -show_entries format=duration -of csv=p=0 public/talk60v2/footage.mp4
       - name: Virtual-room matte (rembg isnet-general-use person+chair, source 39.3-42.4 @30fps; skipped on any failure)
         continue-on-error: true
+        run: |
+          set +e
+          mkdir -p work/mt_in public/talk60v2/matte
+          ffmpeg -v error -y -ss 39.3 -t 3.1 -i public/talk60v2/footage.mp4 -vf fps=30 work/mt_in/%04d.png \
+            && pip install --quiet "rembg[cpu,cli]" onnxruntime \
+            && { rembg p -m isnet-general-use work/mt_in public/talk60v2/matte || rembg p -m u2net_human_seg work/mt_in public/talk60v2/matte; } \
+            && n=$(ls public/talk60v2/matte/*.png | wc -l) && [ "$n" -gt 0 ] && echo "{\"n\":$n,\"from\":39.3}" > public/talk60v2/matte/manifest.json \
+            || { echo "rembg failed: virtual room skipped"; rm -rf public/talk60v2/matte; }
+          exit 0
       - name: Start studio behind token proxy + quick tunnel, send link back privately
         run: |
           set +x
