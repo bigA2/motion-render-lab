@@ -7,3 +7,4 @@ export * from './Transitions';
 export * from './LogoReveal';
 export * from './PhraseCaption';
 export * from './CTAEnd';
+export * from './postfx';
