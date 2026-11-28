@@ -42,10 +42,25 @@ export const T = {
 };
 export const LT_IN_F = 14, LT_OUT_F = 12;
 const F = (s: number) => Math.round(s * 30);
-/** calendar timeline (frames): slide out 8 / hold / return from below 12 / zoom to full 10 */
-export const CAL = {c0: F(T.calIn), out: 8, hold: 34, up: 12, zoom: 10};
-export const calReturn = CAL.c0 + CAL.out + CAL.hold;
-export const calEnd = calReturn + CAL.up + CAL.zoom;
+/** calendar camera-track (local frames L = f - c0): world canvas, founder card (0,0), calendar card (+1.3W,0), return card (+1.3W,+1.1W).
+ *  zoom out [0,9] -> track right [7,21] -> zoom in [18,29] -> hold -> zoom out [50,57] -> move down [54,65] -> zoom in [61,72] (2.4 s) */
+export const CAL = {c0: F(E(44.3)), len: 72, k: 0.32, dx: 1.3 * CW, dy: 1.1 * CW, ui: 20};
+export const calReturn = CAL.c0 + 54;
+export const calEnd = CAL.c0 + CAL.len;
+const bez = (x: number) => { // cubic-bezier(.65,0,.35,1) via Newton
+  x = Math.min(1, Math.max(0, x)); let t = x;
+  for (let i = 0; i < 8; i++) { const mt = 1 - t; const bx = 3 * mt * mt * t * 0.65 + 3 * mt * t * t * 0.35 + t * t * t; const dx = 3 * mt * mt * 0.65 + 6 * mt * t * (0.35 - 0.65) + 3 * t * t * (1 - 0.35); if (Math.abs(dx) < 1e-6) break; t -= (bx - x) / dx; t = Math.min(1, Math.max(0, t)); }
+  const mt = 1 - t; return 3 * mt * t * t * 1 + t * t * t + 3 * mt * mt * t * 0;
+};
+const cp = (L: number, a: number, b: number) => bez((L - a) / (b - a));
+/** camera over the world: centre (cx, cy) in world px relative to the founder card centre, scale s */
+export const calCam = (f: number) => {
+  const L = f - CAL.c0, k = CAL.k;
+  const s = 1 - (1 - k) * cp(L, 0, 9) + (1 - k) * cp(L, 18, 29) - (1 - k) * cp(L, 50, 57) + (1 - k) * cp(L, 61, 72);
+  return {s, cx: CAL.dx * cp(L, 7, 21), cy: CAL.dy * cp(L, 54, 65)};
+};
+/** 0 at normal framing .. 1 fully zoomed out: drives the white TV background + corner radius */
+export const calK = (f: number) => (f >= CAL.c0 && f < calEnd ? Math.min(1, Math.max(0, (1 - calCam(f).s) / (1 - CAL.k))) : 0);
 
 export const howT = (f: number) => pr(f, F(M.how[0]), F(M.how[0]) + 14) - pr(f, F(M.howBack), F(M.howBack) + 10);
 export const BRAND_ZOOM = 0.72, BRAND_DY = 0.09 * CW;
@@ -58,15 +73,7 @@ export const frameXf = (f: number, r: Ratio): Xf => {
   const ht = howT(f), bt = brandT(f);
   let s = (1 - 0.32 * ht) * (1 - 0.28 * Math.max(0, bt)) * (1 - 0.1 * Math.max(0, intro));
   let tx = 0, ty = bt * BRAND_DY, calendar = false;
-  if (f >= CAL.c0 && f < calEnd) {
-    calendar = true;
-    if (f < calReturn) { tx = -pr(f, CAL.c0, CAL.c0 + CAL.out) * 1250; s = 1; ty = 0; }
-    else {
-      const r1 = pr(f, calReturn, calReturn + CAL.up, (x) => 1 - Math.pow(1 - x, 3));
-      const r2 = pr(f, calReturn + CAL.up, calEnd);
-      ty = (1 - r1) * 1500; s = 0.72 + 0.28 * r2;
-    }
-  }
+  if (f >= CAL.c0 && f < calEnd) { calendar = true; s = 1; tx = 0; ty = 0; }
   void r;
   return {s, tx, ty, cam: camScale(f / 30), calendar};
 };
@@ -103,18 +110,18 @@ const brandTop = (r: Ratio) => {
 export const HIDE: [number, number][] = [
   [M.hook[0] - 0.05, M.hook[1] + 0.2], [T.ltIn - 0.05, T.ltOut + 0.45], [M.brand[0] - 0.05, M.brand[1] + 0.5],
   [M.how[0] - 0.05, M.howBack + 0.1], [M.repeatNO[0] - 0.05, M.repeatNO[1] + 0.3], [M.hook2[0] - 0.05, M.hook2[1] + 0.1],
-  [T.calIn - 0.05, calEnd / 30 + 0.05], [T.manual[0] - 0.05, T.manual[1] + 0.35], [M.automate - 0.05, 999],
+  [CAL.c0 / 30 - 0.05, calEnd / 30 + 0.05], [T.manual[0] - 0.05, T.manual[1] + 0.35], [M.automate - 0.05, 999],
 ];
 export const LOCKUP_H = 150;
 export const brandLockupRect = (r: Ratio): Rect => { const top = brandTop(r); const cy = top / 2; return {x0: 270, y0: cy - LOCKUP_H / 2, x1: 810, y1: cy + LOCKUP_H / 2}; };
 export const OVERLAYS: Overlay[] = [
-  {name: 'hook', t0: M.hook[0], t1: M.hook[1] + 0.2, rect: (r) => vr(r, 0.05, 0.585, 0.95, 0.90)},
-  {name: 'lowerThird', t0: T.ltIn, t1: T.ltOut + LT_OUT_F / 30, rect: (r) => vr(r, 0.06, 0.60, 0.66, 0.685)},
+  {name: 'hook', t0: M.hook[0], t1: M.hook[1] + 0.2, rect: (r) => vr(r, 0.04, 0.62, 0.96, 0.80)},
+  {name: 'lowerThird', t0: T.ltIn, t1: T.ltOut + LT_OUT_F / 30, rect: (r) => vr(r, 0.06, 0.60, 0.74, 0.705)},
   {name: 'bar-tagline', t0: T.barTag[0], t1: T.barTag[1] + 0.4, rect: (r) => vr(r, 0.05, 0.74, 0.95, 0.88)},
   {name: 'brand-lockup', t0: M.brand[0] + 10 / 30, t1: M.brand[1], rect: brandLockupRect},
   {name: 'how-title', t0: M.how[0] + 0.5, t1: M.howBack, rect: (r) => ({x0: 100, y0: 0, x1: 980, y1: boxTop(r) + 0.16 * CW})},
   {name: 'NO', t0: M.repeatNO[0], t1: M.repeatNO[1] + 0.3, rect: (r) => vr(r, 0.1, 0.625, 0.9, 0.875)},
-  {name: 'bar-hook2', t0: M.hook2[0], t1: M.hook2[1] + 0.4, rect: (r) => vr(r, 0.05, 0.61, 0.95, 0.75)},
+  {name: 'bar-hook2', t0: M.hook2[0], t1: M.hook2[1] + 0.4, rect: (r) => vr(r, 0.03, 0.60, 0.97, 0.72)},
   {name: 'capsule-manual', t0: T.manual[0], t1: T.manual[1] + 0.4, rect: (r) => vr(r, 0.03, 0.53, 0.31, 0.60)},
   {name: 'gear', t0: T.manual[0], t1: T.manual[1] + 0.4, rect: (r) => vr(r, 0.72, 0.42, 0.95, 0.64)},
   {name: 'caption-manual', t0: T.manual[0], t1: T.manual[1] + 0.3, rect: (r) => vr(r, 0.05, CHEST.captionY[0], 0.95, CHEST.captionY[1])},
