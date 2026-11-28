@@ -59,3 +59,15 @@ voice cut to the same segments (12 ms fades) -> arnndn (rnnoise-models sh.rnnn) 
 8. Echo clones: 3 offset alpha copies from `clones/NNNN.png` + `manifest.json`; workflow step runs rembg u2net_human_seg, skips cleanly on failure.
 9. 40.9-42.4: full-screen `refs/vw_31771.mp4` cut (zoom 1.0->1.06, -15%, 8 f cross-fades), caption kept.
 Workflow: vw_31771 / vw_12748 added to downloads (cta.wav was already fetched). Verified: tsc clean for src/talk60v2, safe-zone OK, placeholder stills (`scripts/talk60v2/stills.mjs`) in both ratios; real footage not seen by the agent.
+
+## v3.3 (founder fixes, live)
+1. Fonts: Montserrat only (`@remotion/google-fonts`, 700 base / 800 keywords); no serif or italic anywhere. Captions 68px, white vertical gradient, soft shadow + glow, no stroke, keyword #7cc4ff on a glass chip, per-word entry (translateY 40, blur 12, 8 f, 4 f before the word), groups 10-20 chars.
+2. One text scheduler `src/talk60v2/schedule.ts`: caption groups end exactly when the next starts and are clipped by special titles (hook, hook2, how, NO, automate, manual, lower third, brand, calendar). `scripts/talk60v2/overlap_check.ts` asserts at most one text layer per frame (passes). Note: the check proves the schedule data, not the rendered pixels.
+3. Intro punch on 'Hello everyone': zoom punch 1.25 to 1.0 with horizontal blur 20 to 0 (10 f), 2 f RGB split, 3 f white flash, whoosh+impact+glitch SFX.
+4. Virtual room: clones and vw_31771 cutaway removed. `fx/V33.tsx` `VirtualRoom`: vr_19583 tunnel (cover, push 1.0 to 1.08) under the rembg matte sequence (founder + chair), cyan rim, 10 f scan wipe in from the right and back out. Workflow step runs rembg isnet-general-use (fallback u2net_human_seg) on source 39.3-42.4 at 30 fps into `public/talk60v2/matte/` + manifest; if it fails the effect is skipped. vr_19583 added to the downloads.
+5. Calendar camera: 108 f (3.6 s), starts at 'every day morning work' so it ends where 'manual task' begins. Zoom out to 0.35, quadratic-bezier arc (control -0.25W) to the calendar at 1.7W, rotate 0 to -3 to 0, cubic-bezier(.45,0,.2,1), arc back (control +0.25W) and zoom in to the same single founder card.
+6. Transitions with SFX: intro punch, whip-pan before 'If not', zoom punch before 'NO.', scan wipe into the virtual room, light leak out of the calendar, RGB glitch + leak into 'Part ONE'.
+7. Kept: lower third, logo, gear, calendar UI, white TV bg, loop ending, audio chain; total unchanged.
+Verified: tsc clean for src/talk60v2, overlap_check OK, safe-zone OK. NOT verified: placeholder stills could not be rendered (no placeholder media in this checkout, footage 404), so nothing was seen visually; real footage and the matte were not run. Remaining risks: 'Part' / fansachat.com sizes, calendar UI timing against the longer hold, transition SFX file names.
+
+v3.3 DONE no
