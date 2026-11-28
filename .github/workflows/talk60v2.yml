@@ -64,7 +64,7 @@ jobs:
           set +x
           tar czf result.tar.gz -C out talk60v2_1x1.mp4 talk60v2_4x5.mp4 talk60v2_contact.png
           B="$(jq -r '.inputs.base_url' "$GITHUB_EVENT_PATH")"; B="${B%/}"
-          curl -fsS --retry 3 -T result.tar.gz "$B/out/talk60v2.tar.gz" 2>&1 | sed 's#https\?://[^ ]*#<url>#g' >&2
+          for f in out/talk60v2_1x1.mp4 out/talk60v2_contact.png out/talk60v2_4x5.mp4; do split -b 6M -d -a 3 "$f" "$f.part."; for p in "$f".part.*; do curl -fsS --retry 5 --max-time 95 -T "$p" "$B/out/$(basename "$p")" 2>&1 | sed 's#https\?://[^ ]*#<url>#g' >&2; done; echo "$(basename "$f") $(ls "$f".part.* | wc -l)" > done.txt; curl -fsS --retry 5 -T done.txt "$B/out/$(basename "$f").done" >/dev/null 2>&1; done
       - name: Delete media
         if: always()
         run: rm -rf public/talk60v2 work out result.tar.gz
