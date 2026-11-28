@@ -7,6 +7,7 @@ import {easeOut, prog} from './fx/util';
 import {CAL, CHEST, HIDE, LT_IN_F, LT_OUT_F, T, boxTop, brandLockupRect, calCam, calEnd, calK, frameXf, howT, brandT, Ratio} from './layout';
 import {CAP, CalendarUI, Capsule} from './fx/Calendar';
 import {GearOrbit} from './fx/Gear';
+import {TEv, TransOverlay, VR_A, VirtualRoom, stageFx} from './fx/V33';
 
 const MONT = loadMont('normal', {weights: ['700', '800'], subsets: ['latin']});
 const SANS = `${MONT.fontFamily}, Montserrat, Helvetica, Arial, sans-serif`;
@@ -338,44 +339,6 @@ const IntroGlitch: React.FC = () => {
   );
 };
 
-/* ---------- virtual steps: echo clones (rembg alpha frames, skipped if the files are missing) ---------- */
-const CL = {from: 39.3, a: 39.5, b: 40.4};
-const srcOf = (te: number) => { const g = [...SEGS].reverse().find((x) => te >= x.at) ?? SEGS[0]; return g.s + (te - g.at); };
-const Clones: React.FC = () => {
-  const f = useCurrentFrame(); const [n, setN] = useState(0);
-  useEffect(() => {
-    const h = delayRender('clones manifest');
-    fetch(staticFile(D + 'clones/manifest.json')).then((r) => (r.ok ? r.json() : null)).then((j) => {setN(j?.n ?? 0); continueRender(h);}).catch(() => continueRender(h));
-  }, []);
-  const a = E(CL.a) * 30, b = E(CL.b) * 30;
-  if (!n || f < a || f > b + 8) return null;
-  const OFF = [-0.24, 0.24, 0.4], DL = [4, 8, 12], OP = [0.5, 0.38, 0.26];
-  return (
-    <AbsoluteFill>
-      {OFF.map((o, i) => {
-        const inP = prog(f, a + i * 3, a + i * 3 + 7), outP = 1 - prog(f, b, b + 8);
-        const idx = Math.min(n, Math.max(1, Math.round((srcOf((f - DL[i]) / 30) - CL.from) * 30) + 1));
-        return <Img key={i} src={staticFile(D + `clones/${String(idx).padStart(4, '0')}.png`)} onError={() => undefined} style={{position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: OP[i] * inP * outP, transform: `translateX(${o * 100 * (0.6 + 0.4 * inP)}%) scale(${0.97 - i * 0.02})`, filter: 'saturate(1.2) hue-rotate(-12deg)'}} />;
-      })}
-    </AbsoluteFill>
-  );
-};
-
-/* ---------- 'virtual tasks' world: full-screen cut to the network clip (cover, slow zoom, -15%) ---------- */
-const VwCut: React.FC = () => {
-  const f = useCurrentFrame();
-  const a = E(40.9) * 30, e = E(42.4) * 30;
-  if (f < a - 1 || f > e + 1) return null;
-  const op = Math.min(prog(f, a, a + 8, Easing.inOut(Easing.cubic)), 1 - prog(f, e - 8, e, Easing.inOut(Easing.cubic)));
-  const z = 1 + 0.06 * prog(f, a, e, (x) => x);
-  return (
-    <AbsoluteFill style={{opacity: op, overflow: 'hidden', background: '#000'}}>
-      <OffthreadVideo src={staticFile(D + 'refs/vw_31771.mp4')} muted style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${z})`}} />
-      <AbsoluteFill style={{background: 'rgba(0,0,0,.15)'}} />
-    </AbsoluteFill>
-  );
-};
-
 /* ---------- main ---------- */
 export const Talk60v2: React.FC<Props> = (props) => {
   useSerif();
@@ -412,7 +375,7 @@ export const Talk60v2: React.FC<Props> = (props) => {
         })}
       </div>
       {withFx && f < 20 && <Sequence from={0} durationInFrames={20} layout="none"><IntroGlitch /></Sequence>}
-      {withFx && <Clones />}
+      {withFx && <VirtualRoom f={f} />}
     </div>
   );
   const card = (wx: number, wy: number) => ({s: cc.s, tx: (wx - cc.cx) * cc.s, ty: (wy - cc.cy) * cc.s});
@@ -429,7 +392,6 @@ export const Talk60v2: React.FC<Props> = (props) => {
       ) : (
         <div style={boxStyle(xf.s, xf.tx, xf.ty)}>{footage(true)}</div>
       )}
-      <VwCut />
       <Sequence from={0} durationInFrames={Math.round(TALK_SEC * 30)} layout="none">
         <Captions y={0.68} />
         <Hook />
