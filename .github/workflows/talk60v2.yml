@@ -1,0 +1,58 @@
+# talk60 v2: footage + sfx are fetched at run time from the founder's private tunnel (base_url). Nothing is stored on GitHub.
+name: talk60v2
+on:
+  workflow_dispatch:
+    inputs:
+      base_url: { description: "Private tunnel base URL (serves footage.mp4, founder.jpg, logo-fansa.png, refs/, sfx/, accepts PUT out/)", required: true }
+permissions: { contents: read }
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Mask input URL (before anything else can print it)
+        run: |
+          u="$(jq -r '.inputs.base_url // empty' "$GITHUB_EVENT_PATH")"
+          [ -n "$u" ] && echo "::add-mask::$u"
+          exit 0
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg jq
+      - run: npm ci --no-audit --no-fund
+      - run: npx remotion browser ensure
+      - name: Download media (URL read from the event file only; curl silent, URLs scrubbed)
+        run: |
+          set +x
+          mkdir -p public/talk60v2/sfx public/talk60v2/refs work
+          B="$(jq -r '.inputs.base_url' "$GITHUB_EVENT_PATH")"; B="${B%/}"
+          dl() { curl -fsS --retry 3 -o "public/talk60v2/$1" "$B/$2" 2>&1 | sed 's#https\?://[^ ]*#<url>#g' >&2; test -s "public/talk60v2/$1"; }
+          dl footage.mp4 footage.mp4; dl founder.jpg founder.jpg; dl logo-fansa.png logo-fansa.png; dl refs/yt_Z0hCxcGvX2E.mp4 refs/yt_Z0hCxcGvX2E.mp4
+          node --experimental-strip-types scripts/talk60v2/plan.ts > work/plan.json 2>/dev/null
+          for f in $(jq -r '.cues[].file' work/plan.json | sort -u); do
+            enc="$(jq -rn --arg f "$f" '$f|@uri')"
+            curl -fsS --retry 2 -o "public/talk60v2/sfx/$f" "$B/sfx/$enc" >/dev/null 2>&1 || { echo "sfx not found: $f (mux uses a fallback)"; rm -f "public/talk60v2/sfx/$f"; }
+          done
+          curl -fsS -o public/talk60v2/cta.wav "$B/cta.wav" >/dev/null 2>&1 || { rm -f public/talk60v2/cta.wav; echo "no cta.wav (CTA stays silent)"; }
+          ffprobe -v error -show_entries format=duration -of csv=p=0 public/talk60v2/footage.mp4
+      - name: Voice + music + SFX mix (rnnoise denoise, loudnorm -13 LUFS)
+        run: |
+          curl -fsS -o work/sh.rnnn https://raw.githubusercontent.com/GregorR/rnnoise-models/master/somnolent-hogwash-2018-09-01/sh.rnnn
+          ./scripts/talk60v2/mux.sh public/talk60v2 work work/plan.json work/sh.rnnn
+      - name: Render 1:1 + 4:5 (muted) and mux audio
+        run: |
+          mkdir -p out
+          for r in 1x1 4x5; do
+            npx remotion render src/talk60v2/index.ts Talk60v2-$r work/silent_$r.mp4 --muted --props="{\"ratio\":\"$r\",\"preview\":false}" --concurrency=2
+            ffmpeg -v error -y -i work/silent_$r.mp4 -i work/mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -shortest out/talk60v2_$r.mp4
+          done
+          ffmpeg -v error -y -i out/talk60v2_1x1.mp4 -vf "fps=2,scale=216:-1,tile=10x10" -frames:v 1 out/talk60v2_contact.png
+      - name: Send result back to the private server (no artifacts; media deleted after)
+        run: |
+          set +x
+          tar czf result.tar.gz -C out talk60v2_1x1.mp4 talk60v2_4x5.mp4 talk60v2_contact.png
+          B="$(jq -r '.inputs.base_url' "$GITHUB_EVENT_PATH")"; B="${B%/}"
+          curl -fsS --retry 3 -T result.tar.gz "$B/out/talk60v2.tar.gz" 2>&1 | sed 's#https\?://[^ ]*#<url>#g' >&2
+      - name: Delete media
+        if: always()
+        run: rm -rf public/talk60v2 work out result.tar.gz
