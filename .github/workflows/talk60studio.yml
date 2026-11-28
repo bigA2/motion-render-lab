@@ -46,6 +46,11 @@ jobs:
             && n=$(ls public/talk60v2/matte/*.png | wc -l) && [ "$n" -gt 0 ] && echo "{\"n\":$n,\"from\":39.3}" > public/talk60v2/matte/manifest.json \
             || { echo "rembg failed: virtual room skipped"; rm -rf public/talk60v2/matte; }
           exit 0
+      - name: Light preview copies (small, fast-seeking) for the live studio only
+        run: |
+          cd public/talk60v2
+          for f in footage.mp4 refs/*.mp4; do ffmpeg -v error -y -i "$f" -vf "scale=540:-2" -c:v libx264 -preset veryfast -crf 27 -g 10 -keyint_min 10 -movflags +faststart -c:a aac -b:a 96k "${f%.mp4}.p.mp4" && mv "${f%.mp4}.p.mp4" "$f"; done
+          ls -la footage.mp4
       - name: Start studio behind token proxy + quick tunnel, send link back privately
         run: |
           set +x
