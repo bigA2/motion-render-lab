@@ -416,17 +416,16 @@ export const Talk60v2: React.FC<Props> = (props) => {
     </div>
   );
   const card = (wx: number, wy: number) => ({s: cc.s, tx: (wx - cc.cx) * cc.s, ty: (wy - cc.cy) * cc.s});
-  const fc = card(0, 0), cal = card(CAL.dx, 0), ret = card(CAL.dx, CAL.dy);
+  const fc = card(0, 0), cal = card(CAL.dx, 0);
   return (
     <AbsoluteFill style={{background: '#0a0a0e'}}>
       <PixDefs />
       <StripeBg tv={Math.max(zoomed, kk)} />
       {inCal ? (
-        <>
+        <div style={{position: 'absolute', inset: 0, transform: `rotate(${cc.rot}deg)`}}>
           <div style={boxStyle(fc.s, fc.tx, fc.ty)}>{footage(false)}</div>
           <div style={{...boxStyle(cal.s, cal.tx, cal.ty), background: '#f7f8fc'}}><CalendarUI local={f - CAL.c0 - CAL.ui} w={width} h={width} /></div>
-          {f >= CAL.c0 + 46 && <div style={boxStyle(ret.s, ret.tx, ret.ty)}>{footage(false)}</div>}
-        </>
+        </div>
       ) : (
         <div style={boxStyle(xf.s, xf.tx, xf.ty)}>{footage(true)}</div>
       )}

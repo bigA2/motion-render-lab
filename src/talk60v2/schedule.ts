@@ -17,7 +17,7 @@ export const SPECIALS: Special[] = [
   {name: 'no', a: F(M.repeatNO[0]) + 4, b: F(M.repeatNO[1]) + 8},
   {name: 'hook2', a: F(M.hook2[0]), b: Math.round(HOOK2_HOLD * 30) + 13},
   {name: 'cal', a: CAL.c0, b: calEnd},
-  {name: 'manual', a: F(T.manual[0]) - 1, b: F(T.manual[1]) + 18},
+  {name: 'manual', a: Math.max(F(T.manual[0]) - 1, calEnd + 1), b: F(T.manual[1]) + 18},
   {name: 'automate', a: F(M.automate) - 2, b: F(TALK_SEC)},
 ];
 export const spec = (name: string) => SPECIALS.find((s) => s.name === name)!;

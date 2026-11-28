@@ -42,25 +42,31 @@ export const T = {
 };
 export const LT_IN_F = 14, LT_OUT_F = 12;
 const F = (s: number) => Math.round(s * 30);
-/** calendar camera-track (local frames L = f - c0): world canvas, founder card (0,0), calendar card (+1.3W,0), return card (+1.3W,+1.1W).
- *  zoom out [0,9] -> track right [7,21] -> zoom in [18,29] -> hold -> zoom out [50,57] -> move down [54,65] -> zoom in [61,72] (2.4 s) */
-export const CAL = {c0: F(E(44.3)), len: 72, k: 0.32, dx: 1.3 * CW, dy: 1.1 * CW, ui: 20};
-export const calReturn = CAL.c0 + 54;
+/** calendar camera (v3.3): ONE founder card at (0,0), calendar card at (+1.7W,0). 108 f = 3.6 s, starts 'every day morning work' so it ends as 'manual task' begins.
+ *  zoom out to .35 [0,12] -> curved arc (quadratic bezier, control raised -.25W) to the calendar [8,40] with scale easing up to .6 -> hold (UI) -> arc back (control +.25W) [64,96] -> zoom in to full [86,108]. rotate 0 -> -3deg -> 0 on each arc. */
+export const CAL = {c0: F(E(43.2)), len: 108, k: 0.35, dx: 1.7 * CW, dy: 0, ui: 30};
 export const calEnd = CAL.c0 + CAL.len;
-const bez = (x: number) => { // cubic-bezier(.65,0,.35,1) via Newton
-  x = Math.min(1, Math.max(0, x)); let t = x;
-  for (let i = 0; i < 8; i++) { const mt = 1 - t; const bx = 3 * mt * mt * t * 0.65 + 3 * mt * t * t * 0.35 + t * t * t; const dx = 3 * mt * mt * 0.65 + 6 * mt * t * (0.35 - 0.65) + 3 * t * t * (1 - 0.35); if (Math.abs(dx) < 1e-6) break; t -= (bx - x) / dx; t = Math.min(1, Math.max(0, t)); }
-  const mt = 1 - t; return 3 * mt * t * t * 1 + t * t * t + 3 * mt * mt * t * 0;
+const cbz = (x: number) => { // cubic-bezier(.45,0,.2,1)
+  x = Math.min(1, Math.max(0, x)); let t = x; const X1 = 0.45, X2 = 0.2, Y1 = 0, Y2 = 1;
+  for (let i = 0; i < 10; i++) { const mt = 1 - t; const bx = 3 * mt * mt * t * X1 + 3 * mt * t * t * X2 + t * t * t; const dx = 3 * mt * mt * X1 + 6 * mt * t * (X2 - X1) + 3 * t * t * (1 - X2); if (Math.abs(dx) < 1e-6) break; t -= (bx - x) / dx; t = Math.min(1, Math.max(0, t)); }
+  const mt = 1 - t; return 3 * mt * mt * t * Y1 + 3 * mt * t * t * Y2 + t * t * t;
 };
-const cp = (L: number, a: number, b: number) => bez((L - a) / (b - a));
-/** camera over the world: centre (cx, cy) in world px relative to the founder card centre, scale s */
+const cp = (L: number, a: number, b: number) => cbz((L - a) / (b - a));
+const lin = (L: number, a: number, b: number) => Math.min(1, Math.max(0, (L - a) / (b - a)));
+const qb = (t: number, p0: number, c: number, p2: number) => (1 - t) * (1 - t) * p0 + 2 * (1 - t) * t * c + t * t * p2;
+/** camera over the world: centre (cx, cy) in world px relative to the founder card centre, scale s, rotation (deg) */
 export const calCam = (f: number) => {
   const L = f - CAL.c0, k = CAL.k;
-  const s = 1 - (1 - k) * cp(L, 0, 9) + (1 - k) * cp(L, 18, 29) - (1 - k) * cp(L, 50, 57) + (1 - k) * cp(L, 61, 72);
-  return {s, cx: CAL.dx * cp(L, 7, 21), cy: CAL.dy * cp(L, 54, 65)};
+  const s = 1 - (1 - k) * cp(L, 0, 12) + 0.25 * cp(L, 26, 40) - 0.25 * cp(L, 60, 70) + (1 - k) * cp(L, 86, 108);
+  const t1 = cp(L, 8, 40), t2 = cp(L, 64, 96);
+  const out = L < 52;
+  const cx = out ? qb(t1, 0, CAL.dx / 2, CAL.dx) : qb(t2, CAL.dx, CAL.dx / 2, 0);
+  const cy = out ? qb(t1, 0, -0.25 * CW, 0) : qb(t2, 0, 0.25 * CW, 0);
+  const rot = -3 * (Math.sin(Math.PI * lin(L, 8, 40)) + Math.sin(Math.PI * lin(L, 64, 96)));
+  return {s, cx, cy, rot};
 };
 /** 0 at normal framing .. 1 fully zoomed out: drives the white TV background + corner radius */
-export const calK = (f: number) => (f >= CAL.c0 && f < calEnd ? Math.min(1, Math.max(0, (1 - calCam(f).s) / (1 - CAL.k))) : 0);
+export const calK = (f: number) => (f >= CAL.c0 && f < calEnd ? Math.min(1, Math.max(0, (1 - calCam(f).s) / (1 - 0.6))) : 0);
 
 export const howT = (f: number) => pr(f, F(M.how[0]), F(M.how[0]) + 14) - pr(f, F(M.howBack), F(M.howBack) + 10);
 export const BRAND_ZOOM = 0.72, BRAND_DY = 0.09 * CW;
