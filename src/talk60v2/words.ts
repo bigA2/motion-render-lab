@@ -88,3 +88,28 @@ export const M = {
   monday: E(wordAt('Monday').s), friday: E(wordAt('Friday').s), manual: E(wordAt('manual').s),
   automate: E(wordAt('Automate').s),
 };
+
+// ---- SFX (Kenyset files in public/talk60v2/sfx/). EDIT the two guessed names (IMPACT, BASS) to the closest file in your sfx folder. ----
+export const SFX = {
+  glitch: 'glitch-fx-transitions-8-311809.mp3',
+  whoosh: 'whoosh-velocity-383019.mp3',
+  lower: 'simple-whoosh-02-433006.mp3',
+  zoomBack: 'whoosh-end-384629.mp3',
+  typing: 'keyboard-typing-fast-371229.mp3',
+  IMPACT: 'mechanical-impact.mp3', // hook "mechanical" hit - EDIT. Missing file => synthesized fallback in mux
+  BASS: 'bass-hit.mp3', // 'NO.' bass hit - EDIT. Missing file => synthesized fallback in mux
+} as const;
+export type Cue = {file: string; at: number; vol: number; dur?: number};
+export const CUES: Cue[] = [
+  {file: SFX.glitch, at: M.hook[0], vol: 0.5},
+  {file: SFX.IMPACT, at: M.hook[0], vol: 0.55},
+  {file: SFX.lower, at: M.name[0], vol: 0.4},
+  {file: SFX.lower, at: M.ltOut - 0.1, vol: 0.3},
+  {file: SFX.whoosh, at: M.brand[0], vol: 0.35},
+  {file: SFX.whoosh, at: M.how[0], vol: 0.5},
+  {file: SFX.zoomBack, at: M.howBack, vol: 0.5},
+  {file: SFX.BASS, at: M.repeatNO[0], vol: 0.6},
+  {file: SFX.typing, at: M.manual, vol: 0.12, dur: 1.6},
+];
+export const MUSIC = {file: '02_calm-minimal_once-more-with-you_loyalty-freak-music.mp3', dbUnderVoice: -22};
+export const BRAND = {cyan: '#5fd4ff', violet: '#a78bfa'};
