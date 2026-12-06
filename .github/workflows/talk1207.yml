@@ -40,15 +40,15 @@ jobs:
       - name: Install
         run: |
           sudo apt-get install -y -qq ffmpeg >/dev/null
-          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-          pip install -q deepfilternet soundfile
+          pip install -q torch==2.0.1 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "numpy<2" deepfilternet soundfile
       - name: Clean voice
         env: { B: "${{ inputs.base_url }}", S: "${{ inputs.seconds }}" }
         run: |
           curl -fsS --http1.1 --retry 10 --retry-all-errors --retry-delay 5 -C - "$B/voice_raw.flac" -o in.flac
           T=""; [ "$S" != "0" ] && T="-t $S"
           ffmpeg -v error -y $T -i in.flac -ac 1 -ar 48000 raw.wav
-          deepFilter raw.wav -o df || ffmpeg -v error -y -i raw.wav -af "afftdn=nf=-25" df/raw.wav
+          mkdir -p df; deepFilter raw.wav -o df || ffmpeg -v error -y -i raw.wav -af "afftdn=nf=-25" df/raw.wav
           # voice up a little, gentle compression, broadcast loudness
           ffmpeg -v error -y -i df/raw*.wav -af "highpass=f=80,acompressor=threshold=-20dB:ratio=3:attack=5:release=80,loudnorm=I=-14:TP=-1.5:LRA=9" -ar 48000 voice_clean.wav
           ffmpeg -v error -i voice_clean.wav -af ebur128 -f null - 2>&1 | grep -E "I:|LRA:" | tail -2
