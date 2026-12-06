@@ -12,7 +12,7 @@ jobs:
   study:
     if: inputs.stage == 'study' || inputs.stage == 'all'
     runs-on: ubuntu-latest
-    strategy: { fail-fast: false, matrix: { reel: ["01_kaloyan.editor", "02_josephswork", "03_refinedmotion_", "04_arpit_clipsyk", "05_eightsenses.media", "06_aslaniedits"] } }
+    strategy: { fail-fast: false, max-parallel: 3, matrix: { reel: ["01_kaloyan.editor", "02_josephswork", "03_refinedmotion_", "04_arpit_clipsyk", "05_eightsenses.media", "06_aslaniedits"] } }
     steps:
       - name: Mask
         run: echo "::add-mask::${{ inputs.base_url }}"
@@ -24,7 +24,7 @@ jobs:
       - name: Study
         env: { B: "${{ inputs.base_url }}", R: "${{ matrix.reel }}" }
         run: |
-          curl -fsS --retry 5 "$B/reels/$R.mp4" -o in.mp4
+          curl -fsS --http1.1 --retry 10 --retry-all-errors --retry-delay 5 -C - "$B/reels/$R.mp4" -o in.mp4
           python tools/t1207/study.py in.mp4 "out/$R"
           tar czf "$R.study.tgz" -C out "$R"
           bash tools/t1207/put.sh "$R.study.tgz"
@@ -45,9 +45,9 @@ jobs:
       - name: Clean voice
         env: { B: "${{ inputs.base_url }}", S: "${{ inputs.seconds }}" }
         run: |
-          curl -fsS --retry 5 "$B/v1080.mp4" -o in.mp4
+          curl -fsS --http1.1 --retry 10 --retry-all-errors --retry-delay 5 -C - "$B/voice_raw.flac" -o in.flac
           T=""; [ "$S" != "0" ] && T="-t $S"
-          ffmpeg -v error -y $T -i in.mp4 -vn -ac 1 -ar 48000 raw.wav
+          ffmpeg -v error -y $T -i in.flac -ac 1 -ar 48000 raw.wav
           deepFilter raw.wav -o df || ffmpeg -v error -y -i raw.wav -af "afftdn=nf=-25" df/raw.wav
           # voice up a little, gentle compression, broadcast loudness
           ffmpeg -v error -y -i df/raw*.wav -af "highpass=f=80,acompressor=threshold=-20dB:ratio=3:attack=5:release=80,loudnorm=I=-14:TP=-1.5:LRA=9" -ar 48000 voice_clean.wav
@@ -71,7 +71,7 @@ jobs:
       - name: Matte (RVM resnet50, cleaner hair)
         env: { B: "${{ inputs.base_url }}", S: "${{ inputs.seconds }}" }
         run: |
-          curl -fsS --retry 5 "$B/v1080.mp4" -o full.mp4
+          curl -fsS --http1.1 --retry 10 --retry-all-errors --retry-delay 5 -C - "$B/v1080.mp4" -o full.mp4
           if [ "$S" != "0" ]; then ffmpeg -v error -y -t $S -i full.mp4 -c copy in.mp4; else mv full.mp4 in.mp4; fi
           python - <<'EOF'
           import torch
