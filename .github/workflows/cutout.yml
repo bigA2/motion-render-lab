@@ -38,8 +38,8 @@ jobs:
         run: |
           python - <<'EOF'
           import os, torch
-          model = torch.hub.load("PeterL1n/RobustVideoMatting", os.environ["MODEL"]).eval()
-          convert = torch.hub.load("PeterL1n/RobustVideoMatting", "converter")
+          model = torch.hub.load("PeterL1n/RobustVideoMatting", os.environ["MODEL"], trust_repo=True).eval()
+          convert = torch.hub.load("PeterL1n/RobustVideoMatting", "converter", trust_repo=True)
           convert(model, input_source="work/in.mp4", downsample_ratio=float(os.environ["DS"]),
                   output_type="video", output_alpha="out/alpha.mp4", output_composition="out/green_raw.mp4",
                   output_video_mbps=16, seq_chunk=12, num_workers=0, progress=True)
