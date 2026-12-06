@@ -1,0 +1,57 @@
+# Cut a person out of a video (for "text behind you" edits). Free CPU runner, no keys.
+# Model: Robust Video Matting (PeterL1n/RobustVideoMatting, GPL-3.0; we only run it, nothing is bundled).
+# Run:  gh workflow run cutout.yml -R bigA2/motion-render-lab -f video_url=<direct mp4 link>
+#       or put the clip in input/ on this branch and pass -f video_path=input/clip.mp4
+# NOTE: this repo is PUBLIC. The link and the result artifact can be seen by anyone with the run URL.
+#       Only use clips that are fine to be public.
+# Output artifact "cutout": alpha.mp4 (white = person), green.mp4 (person on green),
+#                           person.mov (ProRes 4444 with real transparency, put it above your text layer).
+name: cutout
+on:
+  workflow_dispatch:
+    inputs:
+      video_url: { description: "Direct link to an mp4/mov (leave empty to use video_path)", required: false, default: "" }
+      video_path: { description: "Path inside the repo, e.g. input/clip.mp4", required: false, default: "" }
+      model: { description: "mobilenetv3 (fast) or resnet50 (cleaner hair)", required: false, default: "mobilenetv3" }
+      downsample: { description: "0.25 for 1080p, 0.4 for 720p, 0.125 for 4K", required: false, default: "0.25" }
+jobs:
+  cutout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -q av==12.3.0 tqdm pims
+      - name: Get the clip
+        env: { URL: "${{ inputs.video_url }}", P: "${{ inputs.video_path }}" }
+        run: |
+          mkdir -p work out
+          if [ -n "$URL" ]; then curl -fsSL "$URL" -o work/in.mp4; else cp "$P" work/in.mp4; fi
+          ffprobe -v error -show_entries stream=width,height,r_frame_rate,duration -of csv=p=0 work/in.mp4
+      - name: Matte
+        env: { MODEL: "${{ inputs.model }}", DS: "${{ inputs.downsample }}" }
+        run: |
+          python - <<'EOF'
+          import os, torch
+          model = torch.hub.load("PeterL1n/RobustVideoMatting", os.environ["MODEL"]).eval()
+          convert = torch.hub.load("PeterL1n/RobustVideoMatting", "converter")
+          convert(model, input_source="work/in.mp4", downsample_ratio=float(os.environ["DS"]),
+                  output_type="video", output_alpha="out/alpha.mp4", output_composition="out/green_raw.mp4",
+                  output_video_mbps=16, seq_chunk=12, num_workers=0, progress=True)
+          convert(model, input_source="work/in.mp4", downsample_ratio=float(os.environ["DS"]),
+                  output_type="png_sequence", output_composition="work/rgba", seq_chunk=12, num_workers=0)
+          EOF
+      - name: Encode
+        run: |
+          FPS=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 work/in.mp4)
+          ffmpeg -v error -y -framerate "$FPS" -i work/rgba/%04d.png -c:v prores_ks -profile:v 4444 -pix_fmt yuva444p10le out/person.mov
+          # person on pure green (RVM's default composite is green already); add the original audio back
+          ffmpeg -v error -y -i out/green_raw.mp4 -i work/in.mp4 -map 0:v -map 1:a? -c:v libx264 -crf 16 -c:a aac out/green.mp4
+          rm out/green_raw.mp4; ls -la out
+      - uses: actions/upload-artifact@v4
+        with: { name: cutout, path: out/, retention-days: 7 }
