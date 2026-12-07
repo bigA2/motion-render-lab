@@ -201,7 +201,7 @@ jobs:
         working-directory: talk1207
         env: { DO_NOT_TRACK: "1", HYPERFRAMES_TELEMETRY: "0", K: "${{ matrix.part }}", RT: "${{ matrix.ratio }}" }
         run: |
-          set -- $RT; python gen.py $1 $2
+          set -- $RT; python gen2.py $1 $2
           npx -y hyperframes@0.10.15 browser ensure || true
           S=$(python -c "print(round($K*14.05,2))"); E=$(python -c "print(round(($K+1)*14.05,2))")
           npx -y hyperframes@0.10.15 render --quality looks --start $S --end $E -o "../r_$3_p$K.mp4"
