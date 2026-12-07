@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       base_url: { description: "tunnel base url incl. token (masked)", required: true }
-      stage: { description: "study | audio | matte | all | render", required: false, default: "all" }
+      stage: { description: "study | audio | matte | all | render | fastmatte | fastrender", required: false, default: "all" }
       seconds: { description: "limit footage to N seconds (smoke test); 0 = full", required: false, default: "0" }
 jobs:
   study:
@@ -124,3 +124,67 @@ jobs:
       - name: Send back (tunnel only, no artifacts)
         env: { B: "${{ inputs.base_url }}" }
         run: for f in talk1207_contact.jpg talk1207_1x1.mp4 talk1207_4x5.mp4; do bash tools/t1207/put.sh "$f"; done
+  fastmatte:
+    if: inputs.stage == 'fastmatte'
+    runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7] } }
+    steps:
+      - name: Mask
+        run: echo "::add-mask::${{ inputs.base_url }}"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: Install
+        run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -q av==12.3.0 tqdm pims
+      - name: Matte one 7 s part (1 s warm-up dropped)
+        env: { B: "${{ inputs.base_url }}", K: "${{ matrix.part }}" }
+        run: |
+          curl -fsS --http1.1 --retry 10 --retry-all-errors --retry-delay 5 -C - "$B/v1080.mp4" -o full.mp4
+          S=$(python -c "print(round($K*7.025,3))"); PRE=$(python -c "print(min(1.0,$K*7.025))"); A=$(python -c "print(round($S-$PRE,3))")
+          ffmpeg -v error -y -ss $A -i full.mp4 -t $(python -c "print(7.025+$PRE)") -an -c:v libx264 -crf 12 -g 30 seg.mp4
+          python - <<'PY'
+          import torch
+          m = torch.hub.load("PeterL1n/RobustVideoMatting", "resnet50", trust_repo=True).eval()
+          conv = torch.hub.load("PeterL1n/RobustVideoMatting", "converter", trust_repo=True)
+          conv(m, input_source="seg.mp4", downsample_ratio=0.25, output_type="video", output_alpha="a_raw.mp4", output_video_mbps=12, seq_chunk=8, num_workers=0)
+          PY
+          ffmpeg -v error -y -ss $PRE -i a_raw.mp4 -t 7.025 -vf "format=gray,gblur=sigma=0.8" -r 30 -c:v libx264 -crf 14 -g 30 -pix_fmt yuv420p alpha_p$K.mp4
+          bash tools/t1207/put.sh alpha_p$K.mp4
+  fastrender:
+    if: inputs.stage == 'fastrender'
+    runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { ratio: ["1080 1080 1x1", "1080 1350 4x5"], part: [0, 1, 2, 3] } }
+    steps:
+      - name: Mask
+        run: echo "::add-mask::${{ inputs.base_url }}"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: Install
+        run: sudo apt-get install -y -qq ffmpeg fonts-dejavu >/dev/null && pip install -q numpy
+      - name: Inputs -> plate + person
+        env: { B: "${{ inputs.base_url }}" }
+        working-directory: talk1207
+        run: |
+          C="curl -fsS --http1.1 --retry 10 --retry-all-errors --retry-delay 5 -C -"
+          $C "$B/v1080.mp4" -o src.mp4; $C "$B/alpha.mp4" -o alpha.mp4; $C "$B/voice_clean.wav" -o assets/voice_clean.wav
+          ffmpeg -v error -y -i src.mp4 -vf "vignette=angle=PI/4.2:mode=forward,eq=contrast=1.04:saturation=1.03" -an -c:v libx264 -crf 17 -g 30 -pix_fmt yuv420p assets/plate.mp4
+          ffmpeg -v error -y -i assets/plate.mp4 -i alpha.mp4 -filter_complex "[1:v]scale=1080:1080,format=gray[a];[0:v][a]alphamerge,format=yuva420p" -an -c:v libvpx-vp9 -deadline realtime -cpu-used 8 -row-mt 1 -threads 4 -b:v 6M -g 30 -auto-alt-ref 0 assets/person.webm
+          python sfx.py
+      - name: Render one quarter
+        working-directory: talk1207
+        env: { DO_NOT_TRACK: "1", HYPERFRAMES_TELEMETRY: "0", K: "${{ matrix.part }}", RT: "${{ matrix.ratio }}" }
+        run: |
+          set -- $RT; python gen.py $1 $2
+          npx -y hyperframes@0.10.15 browser ensure || true
+          S=$(python -c "print(round($K*14.05,2))"); E=$(python -c "print(round(($K+1)*14.05,2))")
+          npx -y hyperframes@0.10.15 render --quality looks --start $S --end $E -o "../r_$3_p$K.mp4"
+          ffprobe -v error -show_entries format=duration:stream=width,height -of compact=p=0 "../r_$3_p$K.mp4"
+      - name: Send back
+        env: { B: "${{ inputs.base_url }}", RT: "${{ matrix.ratio }}", K: "${{ matrix.part }}" }
+        run: set -- $RT; bash tools/t1207/put.sh "r_$3_p$K.mp4"
