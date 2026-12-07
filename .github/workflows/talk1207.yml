@@ -176,7 +176,7 @@ jobs:
     if: inputs.stage == 'fastrender'
     needs: prep
     runs-on: ubuntu-latest
-    strategy: { fail-fast: false, matrix: { ratio: ["1080 1080 1x1", "1080 1350 4x5"], part: [0, 1, 2, 3] } }
+    strategy: { fail-fast: false, matrix: { ratio: ["1080 1080 1x1", "1080 1350 4x5"], part: [0, 1, 2, 3, 4, 5] } }
     steps:
       - name: Mask
         run: echo "::add-mask::${{ inputs.base_url }}"
@@ -201,9 +201,9 @@ jobs:
         working-directory: talk1207
         env: { DO_NOT_TRACK: "1", HYPERFRAMES_TELEMETRY: "0", K: "${{ matrix.part }}", RT: "${{ matrix.ratio }}" }
         run: |
-          set -- $RT; python gen2.py $1 $2
+          set -- $RT; python gen3.py $1 $2
           npx -y hyperframes@0.10.15 browser ensure || true
-          S=$(python -c "print(round($K*14.05,2))"); E=$(python -c "print(round(($K+1)*14.05,2))")
+          S=$(python -c "print(round($K*55.3/6,3))"); E=$(python -c "print(round(($K+1)*55.3/6,3))")
           npx -y hyperframes@0.10.15 render --quality looks --start $S --end $E -o "../r_$3_p$K.mp4"
           ffprobe -v error -show_entries format=duration:stream=width,height -of compact=p=0 "../r_$3_p$K.mp4"
       - name: Send back
