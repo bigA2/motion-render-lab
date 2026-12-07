@@ -18,6 +18,7 @@ words = [[w[0].strip(), S(w[1]), S(w[2])] for s in json.load(open('words.json', 
 FIX = {'Avinur': 'Aminur', 'Mahanur': 'Rahman Noor', 'fanshachat.': 'FansaChat.', 'printer': 'matter', 'Anyone': 'Everyone'}
 out = []
 for i, (w, a, b) in enumerate(words):
+    if w == 'Mahanur' and out and out[-1][0] == 'Aminur': out[-1] = ['Aminur Rahman Noor', out[-1][1], b]; continue  # one name, one group
     w = FIX.get(w, w)
     if w.lower() == 'same' and out and out[-1][0].lower() == 'same': continue   # stutter "same same"
     out.append([w, a, b])
@@ -167,10 +168,10 @@ def panel(id_, t, d, x, y, w, body, title=''):
     return el(id_, t0, d, f"left:{x}%;top:{y}%;width:{w}%;padding:16px 18px;border-radius:20px;background:rgba(12,13,20,.9);border:1px solid rgba(255,255,255,.18);box-shadow:0 20px 40px rgba(0,0,0,.5),0 0 30px rgba(77,168,255,.25);font:600 {round(W*0.026)}px 'Clash Display';color:{WH};text-align:left;", hd + body, cls='ic3')
 # 3) 3D icons: only where a word asks for one, short (<= 1.6 s), arc in with depth, always leave
 ICONS = comp('icons', 0, DUR, [
-  el('ph', S(6.62) - LEAD, 1.9, f'left:62%;top:3%;width:33%;height:{33*W/H:.2f}%;border-radius:50%;overflow:hidden;box-shadow:0 0 0 5px {YEL},0 0 46px {YEL}88;',
+  el('ph', S(6.62) - LEAD, round(min(1.9, S(8.02) - LEAD - (S(6.62) - LEAD)), 2), f'left:62%;top:3%;width:33%;height:{33*W/H:.2f}%;border-radius:50%;overflow:hidden;box-shadow:0 0 0 5px {YEL},0 0 46px {YEL}88;',
      '<img src="assets/founder.jpg" style="width:100%;height:100%;object-fit:cover;">', cls='i3b'),
-  el('lg', S(8.02) - LEAD, 1.2, f'left:5%;top:8%;width:22%;height:{22*W/H:.2f}%;', '<img src="assets/logo-mark.png" style="width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 16px rgba(255,216,77,.6));">', cls='i3b'),
-  *tile('t-gem', 9.44, 1.6, 'googlegemini', L + 2, 8, '#8AB4F8'), *tile('t-cl', 9.74, 1.3, 'claude', L + 18, 22, '#D97757'),
+  el('lg', S(8.02) - LEAD, round(S(9.40) - 0.08 - (S(8.02) - LEAD), 2), f'left:5%;top:8%;width:22%;height:{22*W/H:.2f}%;', '<img src="assets/logo-mark.png" style="width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 16px rgba(255,216,77,.6));">', cls='i3b'),
+  *tile('t-gem', 9.44 + LEAD + 0.06, 1.5, 'googlegemini', L + 2, 8, '#8AB4F8'), *tile('t-cl', 10.18 + LEAD, 1.1, 'claude', L + 18, 22, '#D97757'),
   *tile('t-gh', 11.58, 1.4, 'github', Rr + 4, 8, '#FFFFFF'), *tile('t-vc', 11.92, 1.1, 'vercel', Rr + 18, 22, '#FFFFFF'),
   ic('r3', 16.98, 1.2, 'red_question_mark', L, 8, 28, -1),
   ic('r4', 17.38, 1.0, 'direct_hit', Rr, 8, 30, 1),
@@ -183,7 +184,7 @@ ICONS = comp('icons', 0, DUR, [
   ic('r12', 37.36, 1.2, 'money_bag', Rr, 8, 28, 1, 'money'),
   ic('r13', 39.04, 1.2, 'check_mark_button', L, 8, 28, -1, 'solving it?'),
   panel('p-prod', 43.16, 1.0, L, 10, 28, apps('Product', 'v1', '#FFD84D')),
-  ic('r15', 44.06, 1.0, 'light_bulb', Rr, 10, 26, 1, 'ideas'),
+  ic('r15', 44.06, 1.0, 'light_bulb', 72, 24, 24, 1, 'ideas'),
   ic('r16', 47.00, 1.3, 'magnifying_glass_tilted_left', L, 8, 29, -1, 'the market'),
   ic('r17', 50.24, 1.0, 'chart_increasing', Rr, 6, 30, 1)])
 B = [INTRO, ICONS] + GW
@@ -191,7 +192,7 @@ OUT = comp('outro', S(53.4), DUR - S(53.4), [
   el('o-logo', 0.2, DUR - S(53.4) - 0.2, f'left:4%;top:4%;width:13%;height:{13*W/H:.2f}%;', '<img src="assets/logo-mark.png" style="width:100%;height:100%;object-fit:contain;">', cls='i3b'),
   el('o-url', 0.35, DUR - S(53.4) - 0.35, f"left:19%;top:6.5%;font:700 {round(W*0.05)}px 'Clash Display';color:{WH};text-shadow:{NEON};", f'fansachat<span style="color:{YEL}">.com</span>', cls='hd')])
 hosts = []
-for (id_, s, d), z, lane in [(x, 2, 2) for x in B] + [(OUT, 4, 3), (CAPS, 5, 4)]:
+for (id_, s, d), z, lane in [(x, 4 if x[0] == 'icons' else 2, 2) for x in B] + [(OUT, 4, 3), (CAPS, 5, 4)]:
     kind = 'captions' if id_ == 'caps' else 'graphics'
     hosts.append(f'<div id="{id_}" data-composition-id="{id_}" data-composition-src="compositions/{id_}.html" data-start="{s}" data-duration="{d}" '
                  f'data-track-index="{lane}" data-track-kind="{kind}" data-width="{W}" data-height="{H}" style="position:absolute;inset:0;z-index:{z};"></div>')
