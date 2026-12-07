@@ -166,7 +166,7 @@ jobs:
           C="curl -fsS --http1.1 --retry 20 --retry-all-errors --retry-delay 4 --max-time 180"
           $C "$B/c/manifest.txt" -o m.txt; cat m.txt | wc -l
           cat m.txt | xargs -P 4 -I{} sh -c "$C '$B/c/{}' -o '{}' || $C '$B/c/{}' -o '{}'"
-          cat v.mp4.??? > src.mp4; cat a.mp4.??? > alpha.mp4; cat voice.opus.??? > voice.opus; rm -f *.???
+          cat v.mp4.??? > src.mp4; cat a.mp4.??? > alpha.mp4; cat voice.opus.??? > voice.opus; rm -f *.[0-9][0-9][0-9]
           for f in src.mp4 alpha.mp4 voice.opus; do ffprobe -v error -show_entries format=duration -of csv=p=0 $f; done
           ffmpeg -v error -y -i voice.opus -ar 48000 -ac 1 voice_clean.wav
           ffmpeg -v error -y -i src.mp4 -vf "vignette=angle=PI/4.2:mode=forward,eq=contrast=1.04:saturation=1.03" -an -c:v libx264 -crf 17 -g 30 -pix_fmt yuv420p plate.mp4
