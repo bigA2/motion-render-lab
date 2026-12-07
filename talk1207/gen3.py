@@ -153,25 +153,36 @@ for k, (wd, t) in enumerate([('AROUND', 20.48), ('DIFFERENT', 29.16), ('PROBLEMS
     t0 = S(t) - LEAD; d = 1.55
     GW.append(comp(f'gw{k}', t0, d, [el(f'gw{k}-bg', 0, d, f'inset:0;{GRID_B}{VIG}', cls='bg'),
         el(f'gw{k}-w', 0.05, d - 0.05, f"left:-5%;width:110%;top:1%;text-align:center;font:400 {round(W*0.27)}px 'League Gothic';line-height:.85;color:{RED if wd in ('DIFFERENT','PROBLEMS','BETTER') else BLU};text-shadow:{glow(RED if wd in ('DIFFERENT','PROBLEMS','BETTER') else BLU)};", wd, cls='bw')]))
+
+def tile(id_, t, d, logo, x, y, c):
+    t0 = S(t) - LEAD
+    return [el(id_, t0, d, f'left:{x}%;top:{y}%;width:15%;height:{15*W/H:.2f}%;border-radius:26px;background:rgba(15,15,20,.9);border:1px solid {c}88;box-shadow:0 0 30px {c}55;display:flex;align-items:center;justify-content:center;',
+               f'<img src="assets/brand/{logo}.svg" style="width:56%;height:56%;filter:invert(1) drop-shadow(0 0 6px {c});">', cls='ic3')]
+def apps(name, sub, c):
+    return (f'<div style="display:flex;align-items:center;gap:14px;margin:8px 0;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.06)">'
+            f'<div style="width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,{c},#1b1f2e);box-shadow:0 0 14px {c}66"></div>'
+            f'<div><div style="font-weight:700">{name}</div><div style="opacity:.7;font-size:.8em">★★★★☆ · {sub}</div></div></div>')
+def panel(id_, t, d, x, y, w, body, title=''):
+    t0 = S(t) - LEAD; hd = f'<div style="font-weight:700;color:{YEL};margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em">{title}</div>' if title else ''
+    return el(id_, t0, d, f"left:{x}%;top:{y}%;width:{w}%;padding:16px 18px;border-radius:20px;background:rgba(12,13,20,.9);border:1px solid rgba(255,255,255,.18);box-shadow:0 20px 40px rgba(0,0,0,.5),0 0 30px rgba(77,168,255,.25);font:600 {round(W*0.026)}px 'Clash Display';color:{WH};text-align:left;", hd + body, cls='ic3')
 # 3) 3D icons: only where a word asks for one, short (<= 1.6 s), arc in with depth, always leave
 ICONS = comp('icons', 0, DUR, [
   el('ph', S(6.62) - LEAD, 1.9, f'left:62%;top:3%;width:33%;height:{33*W/H:.2f}%;border-radius:50%;overflow:hidden;box-shadow:0 0 0 5px {YEL},0 0 46px {YEL}88;',
      '<img src="assets/founder.jpg" style="width:100%;height:100%;object-fit:cover;">', cls='i3b'),
   el('lg', S(8.02) - LEAD, 1.2, f'left:5%;top:8%;width:22%;height:{22*W/H:.2f}%;', '<img src="assets/logo-mark.png" style="width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 16px rgba(255,216,77,.6));">', cls='i3b'),
-  ic('r1', 9.44, 1.6, 'robot', L, 6, 30, -1),
-  ic('r2', 11.58, 1.5, 'laptop', Rr, 8, 30, 1),
+  *tile('t-gem', 9.44, 1.6, 'googlegemini', L + 2, 8, '#8AB4F8'), *tile('t-cl', 9.74, 1.3, 'claude', L + 18, 22, '#D97757'),
+  *tile('t-gh', 11.58, 1.4, 'github', Rr + 4, 8, '#FFFFFF'), *tile('t-vc', 11.92, 1.1, 'vercel', Rr + 18, 22, '#FFFFFF'),
   ic('r3', 16.98, 1.2, 'red_question_mark', L, 8, 28, -1),
   ic('r4', 17.38, 1.0, 'direct_hit', Rr, 8, 30, 1),
-  ic('r5', 22.78, 1.4, 'package', L, 10, 26, -1, 'similar'),
-  ic('r6', 23.02, 1.2, 'package', Rr + 3, 10, 26, 1, 'products'),
-  ic('r7', 24.92, 1.2, 'clipboard', L, 8, 26, -1, 'criteria'),
-  ic('r8', 26.80, 1.4, 'card_index_dividers', Rr, 8, 30, 1, 'categories'),
+  panel('p-same', 22.78, 1.6, L, 8, 30, apps('App', 'same', '#4DA8FF') + apps('App', 'same', '#4DA8FF')),
+  panel('p-crit', 24.92, 1.3, L, 10, 30, ''.join(f'<div style="margin:6px 0">✓ {x}</div>' for x in ('price', 'features', 'design')), title='criteria'),
+  panel('p-cat', 26.80, 1.5, Rr - 4, 8, 34, ''.join(f'<span style="display:inline-block;margin:5px;padding:6px 14px;border-radius:99px;background:rgba(77,168,255,.18);border:1px solid rgba(77,168,255,.5)">{x}</span>' for x in ('Productivity', 'AI', 'Finance', 'Health')), title='categories'),
   ic('r9', 30.46, 1.2, 'direct_hit', L, 8, 30, -1, 'the problem'),
   ic('r10', 32.96, 1.0, 'stopwatch', Rr, 10, 27, 1, 'for days'),
   ic('r11', 35.72, 1.2, 'stopwatch', L, 8, 28, -1, 'time'),
   ic('r12', 37.36, 1.2, 'money_bag', Rr, 8, 28, 1, 'money'),
   ic('r13', 39.04, 1.2, 'check_mark_button', L, 8, 28, -1, 'solving it?'),
-  ic('r14', 43.16, 0.9, 'package', L, 10, 26, -1, 'product'),
+  panel('p-prod', 43.16, 1.0, L, 10, 28, apps('Product', 'v1', '#FFD84D')),
   ic('r15', 44.06, 1.0, 'light_bulb', Rr, 10, 26, 1, 'ideas'),
   ic('r16', 47.00, 1.3, 'magnifying_glass_tilted_left', L, 8, 29, -1, 'the market'),
   ic('r17', 50.24, 1.0, 'chart_increasing', Rr, 6, 30, 1)])
