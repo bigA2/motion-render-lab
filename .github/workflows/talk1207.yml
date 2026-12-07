@@ -159,12 +159,16 @@ jobs:
     steps:
       - name: Mask
         run: echo "::add-mask::${{ inputs.base_url }}"
-      - name: Build plate + person once, encrypt with a key that lives only on the founder's laptop
+      - name: Fetch 1 MB chunks (unstable link), build plate + person once, encrypt with the laptop-only key
         env: { B: "${{ inputs.base_url }}" }
         run: |
           sudo apt-get install -y -qq ffmpeg >/dev/null
-          C="curl -fsS --http1.1 --retry 10 --retry-all-errors --retry-delay 5"
-          $C "$B/v1080.mp4" -o src.mp4; $C "$B/alpha.mp4" -o alpha.mp4; $C "$B/voice_clean.wav" -o voice_clean.wav
+          C="curl -fsS --http1.1 --retry 20 --retry-all-errors --retry-delay 4 --max-time 180"
+          $C "$B/c/manifest.txt" -o m.txt; cat m.txt | wc -l
+          cat m.txt | xargs -P 4 -I{} sh -c "$C '$B/c/{}' -o '{}' || $C '$B/c/{}' -o '{}'"
+          cat v.mp4.??? > src.mp4; cat a.mp4.??? > alpha.mp4; cat voice.opus.??? > voice.opus; rm -f *.???
+          ffprobe -v error -show_entries format=duration -of csv=p=0 src.mp4 alpha.mp4 voice.opus
+          ffmpeg -v error -y -i voice.opus -ar 48000 -ac 1 voice_clean.wav
           ffmpeg -v error -y -i src.mp4 -vf "vignette=angle=PI/4.2:mode=forward,eq=contrast=1.04:saturation=1.03" -an -c:v libx264 -crf 17 -g 30 -pix_fmt yuv420p plate.mp4
           ffmpeg -v error -y -i plate.mp4 -i alpha.mp4 -filter_complex "[1:v]scale=1080:1080,format=gray[a];[0:v][a]alphamerge,format=yuva420p" -an -c:v libvpx-vp9 -deadline realtime -cpu-used 8 -row-mt 1 -threads 4 -b:v 6M -g 30 -auto-alt-ref 0 person.webm
           tar cf media.tar plate.mp4 person.webm voice_clean.wav
@@ -176,7 +180,7 @@ jobs:
     if: inputs.stage == 'fastrender'
     needs: prep
     runs-on: ubuntu-latest
-    strategy: { fail-fast: false, matrix: { ratio: ["1080 1080 1x1", "1080 1350 4x5"], part: [0, 1, 2, 3, 4, 5] } }
+    strategy: { fail-fast: false, matrix: { ratio: ["1080 1080 1x1", "1080 1350 4x5"], part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] } }
     steps:
       - name: Mask
         run: echo "::add-mask::${{ inputs.base_url }}"
@@ -193,19 +197,54 @@ jobs:
         env: { B: "${{ inputs.base_url }}" }
         working-directory: talk1207
         run: |
-          curl -fsS --http1.1 --retry 10 --retry-all-errors --retry-delay 3 "$B/key.txt" -o key.txt
-          openssl enc -d -aes-256-cbc -pbkdf2 -in media.enc -out media.tar -pass file:key.txt && rm -f key.txt media.enc
+          curl -fsS --http1.1 --retry 20 --retry-all-errors --retry-delay 3 --max-time 60 "$B/key.txt" -o key.txt
+          openssl enc -d -aes-256-cbc -pbkdf2 -in media.enc -out media.tar -pass file:key.txt && rm -f media.enc
           tar xf media.tar -C assets && rm media.tar && ls -la assets | head
           python sfx.py
-      - name: Render one quarter
+      - name: Render one eleventh
         working-directory: talk1207
         env: { DO_NOT_TRACK: "1", HYPERFRAMES_TELEMETRY: "0", K: "${{ matrix.part }}", RT: "${{ matrix.ratio }}" }
         run: |
           set -- $RT; python gen3.py $1 $2
           npx -y hyperframes@0.10.15 browser ensure || true
-          S=$(python -c "print(round($K*55.3/6,3))"); E=$(python -c "print(round(($K+1)*55.3/6,3))")
+          S=$(python -c "print(round($K*55.3/11,3))"); E=$(python -c "print(round(($K+1)*55.3/11,3))")
           npx -y hyperframes@0.10.15 render --quality looks --start $S --end $E -o "../r_$3_p$K.mp4"
           ffprobe -v error -show_entries format=duration:stream=width,height -of compact=p=0 "../r_$3_p$K.mp4"
-      - name: Send back
-        env: { B: "${{ inputs.base_url }}", RT: "${{ matrix.ratio }}", K: "${{ matrix.part }}" }
-        run: set -- $RT; bash tools/t1207/put.sh "r_$3_p$K.mp4"
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in "../r_$3_p$K.mp4" -out "../r_$3_p$K.enc" -pass file:key.txt; rm -f key.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: "part-${{ matrix.part }}-${{ strategy.job-index }}", path: "r_*.enc", retention-days: 1 }
+  join:
+    if: inputs.stage == 'fastrender'
+    needs: fastrender
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mask
+        run: echo "::add-mask::${{ inputs.base_url }}"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: Install
+        run: sudo apt-get install -y -qq ffmpeg >/dev/null && pip install -q numpy
+      - uses: actions/download-artifact@v4
+        with: { pattern: "part-*", path: parts, merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { name: media-enc, path: talk1207 }
+      - name: Decrypt, concat 11 parts per ratio, exact audio mix (voice x1.12 + SFX cues)
+        env: { B: "${{ inputs.base_url }}" }
+        run: |
+          curl -fsS --http1.1 --retry 20 --retry-all-errors --retry-delay 3 --max-time 60 "$B/key.txt" -o key.txt
+          for f in parts/*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -in "$f" -out "${f%.enc}.mp4" -pass file:key.txt; done
+          (cd talk1207 && openssl enc -d -aes-256-cbc -pbkdf2 -in media.enc -out media.tar -pass file:../key.txt && tar xf media.tar voice_clean.wav && rm -f media.tar media.enc)
+          rm -f key.txt; ls parts/*.mp4 | wc -l
+          cd talk1207 && python gen3.py 1080 1080 >/dev/null && python sfx.py && cd ..
+          python tools/t1207/mix.py
+          for r in 1x1 4x5; do
+            : > c_$r.txt; for k in 0 1 2 3 4 5 6 7 8 9 10; do echo "file 'parts/r_${r}_p$k.mp4'" >> c_$r.txt; done
+            ffmpeg -v error -y -f concat -safe 0 -i c_$r.txt -i mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 256k -shortest -movflags +faststart talk1207_v3_$r.mp4
+            ffprobe -v error -show_entries format=duration -of csv=p=0 talk1207_v3_$r.mp4
+          done
+          ffmpeg -v error -y -i talk1207_v3_1x1.mp4 -vf "fps=1,scale=270:-1,tile=8x7" -frames:v 1 talk1207_v3_contact.jpg
+          ffmpeg -v error -i talk1207_v3_1x1.mp4 -af ebur128 -f null - 2>&1 | grep -E "^\s+I:" | tail -1
+      - name: Send back (contact sheet, 1:1, 4:5) through the tunnel in 5 MB parts
+        env: { B: "${{ inputs.base_url }}" }
+        run: for f in talk1207_v3_contact.jpg talk1207_v3_1x1.mp4 talk1207_v3_4x5.mp4; do bash tools/t1207/put.sh "$f"; done
