@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       base_url: { description: "tunnel base url incl. token (masked)", required: true }
-      stage: { description: "study | audio | matte | all", required: false, default: "all" }
+      stage: { description: "study | audio | matte | all | render", required: false, default: "all" }
       seconds: { description: "limit footage to N seconds (smoke test); 0 = full", required: false, default: "0" }
 jobs:
   study:
@@ -83,3 +83,44 @@ jobs:
           # tiny feather so text-behind edges never shimmer
           ffmpeg -v error -y -i alpha_raw.mp4 -vf "format=gray,gblur=sigma=0.8" -c:v libx264 -crf 14 -pix_fmt yuv420p alpha.mp4
           bash tools/t1207/put.sh alpha.mp4
+  render:
+    if: inputs.stage == 'render'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Mask
+        run: echo "::add-mask::${{ inputs.base_url }}"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: Install
+        run: sudo apt-get install -y -qq ffmpeg fonts-dejavu >/dev/null && pip install -q numpy
+      - name: Private inputs (tunnel) -> plate with vignette + person cutout
+        env: { B: "${{ inputs.base_url }}", S: "${{ inputs.seconds }}" }
+        working-directory: talk1207
+        run: |
+          C="curl -fsS --http1.1 --retry 10 --retry-all-errors --retry-delay 5 -C -"
+          $C "$B/v1080.mp4" -o src.mp4; $C "$B/alpha.mp4" -o alpha.mp4; $C "$B/voice_clean.wav" -o assets/voice_clean.wav
+          T=""; [ "$S" != "0" ] && T="-t $S"
+          # vignette baked into the footage (sides darker, he stays bright); keyframe every 1 s so seeking never freezes
+          ffmpeg -v error -y $T -i src.mp4 -vf "vignette=angle=PI/4.2:mode=forward,eq=contrast=1.04:saturation=1.03" -an -c:v libx264 -crf 17 -g 30 -pix_fmt yuv420p assets/plate.mp4
+          # person cutout with real alpha (VP9) from the same vignetted plate + RVM matte
+          ffmpeg -v error -y $T -i assets/plate.mp4 $T -i alpha.mp4 -filter_complex "[1:v]scale=1080:1080,format=gray[a];[0:v][a]alphamerge,format=yuva420p" -an -c:v libvpx-vp9 -deadline realtime -cpu-used 8 -row-mt 1 -b:v 6M -g 30 -auto-alt-ref 0 assets/person.webm
+          python sfx.py
+      - name: Render 1:1 and 4:5
+        working-directory: talk1207
+        env: { DO_NOT_TRACK: "1", HYPERFRAMES_TELEMETRY: "0", S: "${{ inputs.seconds }}" }
+        run: |
+          npx -y hyperframes@0.10.15 browser ensure || true
+          for R in "1080 1080 1x1" "1080 1350 4x5"; do set -- $R
+            python gen.py $1 $2
+            [ "$S" != "0" ] && sed -i "s/data-duration=\"56.2\"/data-duration=\"$S\"/g" index.html
+            npx -y hyperframes@0.10.15 render --quality looks -o "../talk1207_$3.mp4"
+          done
+          cd ..; ffprobe -v error -show_entries format=duration:stream=width,height -of compact=p=0 talk1207_1x1.mp4
+          ffmpeg -v error -y -i talk1207_1x1.mp4 -vf "fps=1,scale=270:-1,tile=8x8" -frames:v 1 talk1207_contact.jpg
+      - name: Send back (tunnel only, no artifacts)
+        env: { B: "${{ inputs.base_url }}" }
+        run: for f in talk1207_contact.jpg talk1207_1x1.mp4 talk1207_4x5.mp4; do bash tools/t1207/put.sh "$f"; done
