@@ -1,0 +1,19 @@
+name: app-icons
+on:
+  push:
+    branches: [tools/app-icons]
+    paths: [tools/appicons/**, .github/workflows/appicons.yml]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install pillow==11.0.0
+      - run: python tools/appicons/build.py
+      - uses: actions/upload-artifact@v4
+        with: { name: app-icons, path: out/, retention-days: 7 }
