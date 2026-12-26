@@ -44,10 +44,10 @@ def tts2(t,sp):
     a=np.concatenate([c.audio_float_array for c in V.synthesize(t,SynthesisConfig(speaker_id=sp,length_scale=1.05))]).astype(float);return resample_poly(a,R,V.config.sample_rate)
 for j in range(len(H)*VO):
     if j%n!=sh:continue
-    k,v=divmod(j,VO);t=H[k][0];sp=(k*53+v*211+401)%NS;a=tts2(t,sp);w=whisper(a)
+    k,v=divmod(j,VO);t=H[k][0];sp=(k*53+v*307+97)%NS;a=tts2(t,sp);w=whisper(a)
     for c,(kind,lv,nk,nl) in C.items():
         y=scene(a if kind=='v' else w,lv,nk,nl);sf.write(f'out/{j:03d}_{c}.wav',y,R,subtype='PCM_16')
-        cut=y[int(R*.3):-int(R*1.2)];r={'j':j,'k':k,'v':v,'c':c,'say':t,'old':hw(p0(cut),OLD),'new':hw(p0(cut),NEW)};res.append(r);print(json.dumps(r),flush=True)
+        cut=y[int(R*.3):-int(R*1.2)];r={'j':j,'k':k,'v':v,'c':c,'say':t,'new':hw(p0(cut),NEW)};res.append(r);print(json.dumps(r),flush=True)
 for z,(nk,nl) in enumerate([('room',-66),('fan',-60),('fan',-50)]):   # nobody speaks: nothing may be understood
-    q=noise(nk,R*3);q=q*10**((nl-db(q))/20);q=np.round(np.clip(q,-1,1)*32767)/32768;res.append({'j':1000+sh*3+z,'c':'noise','say':'','old':hw(p0(q),OLD),'new':hw(p0(q),NEW)});print(json.dumps(res[-1]),flush=True)
+    q=noise(nk,R*3);q=q*10**((nl-db(q))/20);q=np.round(np.clip(q,-1,1)*32767)/32768;res.append({'j':1000+sh*3+z,'c':'noise','say':'','new':hw(p0(q),NEW)});print(json.dumps(res[-1]),flush=True)
 json.dump(res,open(f'out/res_{sh}.json','w'))
