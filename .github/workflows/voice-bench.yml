@@ -1,0 +1,20 @@
+name: voice-bench
+on: {push: {branches: [voice-bench]}}
+permissions: {contents: read}
+jobs:
+  b:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy: {fail-fast: false, matrix: {s: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - run: pip -q install "setuptools<80" piper-tts pyworld faster-whisper soundfile scipy "numpy<2.3"
+      - run: |
+          B=https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/libritts_r/medium/en_US-libritts_r-medium.onnx
+          curl -sfL $B -o v.onnx; curl -sfL $B.json -o v.onnx.json
+      - run: python bench.py ${{ matrix.s }} 16
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "b${{ matrix.s }}", path: out, retention-days: 3}
