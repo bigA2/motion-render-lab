@@ -35,14 +35,19 @@ M=WhisperModel('large-v3-turbo',device='cpu',compute_type='int8',cpu_threads=4)
 HINT='FansaChat, Floran, Live Wall, workflow, Gmail, Google Sheets, Slack, microphone.'
 def hear(x,vad,hint=HINT):
     g,_=M.transcribe(x.astype(np.float32),language='en',vad_filter=vad,initial_prompt=hint,condition_on_previous_text=False,no_speech_threshold=.75,beam_size=5);return ' '.join(s.text.strip() for s in g)
-os.makedirs('out',exist_ok=True);res=[]
-for k,t in enumerate(S):
-    if k%n!=sh:continue
-    a=tts(t,k);w=whisper(a)
+OLD=HINT
+NEW='FansaChat, Floran, Live Wall, workflow, templates, connections, runs, analytics, results, notifications, settings, billing, team, API keys, builder, Gmail, Google Sheets, Slack, microphone.'
+os.makedirs('out',exist_ok=True);res=[];H=json.load(open('held.json'));VO=3
+def hw(x,hint):
+    g,_=M.transcribe(x.astype(np.float32),language='en',vad_filter=True,initial_prompt=hint,condition_on_previous_text=False,no_speech_threshold=.75,beam_size=5);return ' '.join(z.text.strip() for z in g)
+def tts2(t,sp):
+    a=np.concatenate([c.audio_float_array for c in V.synthesize(t,SynthesisConfig(speaker_id=sp,length_scale=1.05))]).astype(float);return resample_poly(a,R,V.config.sample_rate)
+for j in range(len(H)*VO):
+    if j%n!=sh:continue
+    k,v=divmod(j,VO);t=H[k][0];sp=(k*53+v*211+401)%NS;a=tts2(t,sp);w=whisper(a)
     for c,(kind,lv,nk,nl) in C.items():
-        y=scene(a if kind=='v' else w,lv,nk,nl);sf.write(f'out/{k:02d}_{c}.wav',y,R,subtype='PCM_16')
-        cut=y[int(R*.3):-int(R*1.2)]   # what Floran keeps: 0.9 s before, about 1.3 s after
-        r={'k':k,'c':c,'say':t,'now':hear(p0(cut),True),'lift':hear(p1(cut),True),'lift_nv':hear(p1(cut),False)}
-        if kind=='w':r['clean_nv']=hear(p2(cut),False)
-        res.append(r);print(json.dumps(r),flush=True)
+        y=scene(a if kind=='v' else w,lv,nk,nl);sf.write(f'out/{j:03d}_{c}.wav',y,R,subtype='PCM_16')
+        cut=y[int(R*.3):-int(R*1.2)];r={'j':j,'k':k,'v':v,'c':c,'say':t,'old':hw(p0(cut),OLD),'new':hw(p0(cut),NEW)};res.append(r);print(json.dumps(r),flush=True)
+for z,(nk,nl) in enumerate([('room',-66),('fan',-60),('fan',-50)]):   # nobody speaks: nothing may be understood
+    q=noise(nk,R*3);q=q*10**((nl-db(q))/20);q=np.round(np.clip(q,-1,1)*32767)/32768;res.append({'j':1000+sh*3+z,'c':'noise','say':'','old':hw(p0(q),OLD),'new':hw(p0(q),NEW)});print(json.dumps(res[-1]),flush=True)
 json.dump(res,open(f'out/res_{sh}.json','w'))
